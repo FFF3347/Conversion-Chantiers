@@ -75,6 +75,8 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <h2>🎯 Ratio qualité AMEO des chantiers type Ingénierie</h2>
 <p style="color:var(--muted)">La date AMEO n'est attendue que pour les chantiers Ingénierie : seuls ils sont comptés ici, dans les KPI AMEO et dans le classement des territoires.</p>
 <div id="ameo-ratios"></div>
+<h2>⏱️ Charge — heures gamme avant dédoublonnage</h2>
+<div id="gamme"></div>
 <h2>📊 Répartition globale type chantiers</h2>
 <div id="bars"></div>
 <div class="row no-print"><button type="button" id="export-png">Exporter la carte en PNG</button><button type="button" id="export-pdf">Imprimer / PDF du rapport</button></div>
@@ -241,12 +243,21 @@ async function readExport(buffer, JSZipImpl) {
   const missing = SOURCE.filter(h => !(h in col) && h !== 'Statut AMEO Programmation');
   if (missing.length) throw new Error('Colonnes manquantes dans l\'export : ' + missing.join(', '));
   const rows = [], seen = new Set(); let total = 0;
+  const gammeAvant = { minutes: 0, lignes: 0, parAi: {}, parSemaine: {}, parBo: {} };
   const maxRow = Math.max(...rowsMap.keys());
   for (let r = headerRow + 1; r <= maxRow; r++) {
     const cells = rowsMap.get(r); if (!cells) continue;
     if ([...cells.values()].every(v => v === null || v === '')) continue;
     total++;
     const get = h => (h in col ? (cells.get(col[h]) ?? null) : null);
+    const tg = Number(get('Temps gamme (mn)'));
+    if (Number.isFinite(tg)) {
+      gammeAvant.minutes += tg; gammeAvant.lignes++;
+      for (const [obj, k] of [[gammeAvant.parAi, String(get('AI') ?? '').trim() || '(sans AI)'],
+                              [gammeAvant.parSemaine, String(get('Semaine numéro') ?? '').trim() || '(sans semaine)'],
+                              [gammeAvant.parBo, String(get('BO') ?? '').trim() || '(sans BO)']])
+        obj[k] = (obj[k] || 0) + tg;
+    }
     const key = ['AI','BO','N° Chantier CKE','Date Prog'].map(h => String(get(h))).join('|');
     if (seen.has(key)) continue;
     seen.add(key);
@@ -263,7 +274,7 @@ async function readExport(buffer, JSZipImpl) {
     }
     rows.push(out);
   }
-  return { rows, total };
+  return { rows, total, gammeAvant };
 }
 
 // ---- Écriture dans le modèle vide (XML direct, styles préservés) ----
@@ -302,7 +313,7 @@ function rowXml(r, values, styles, ameoIdx) {
 }
 
 async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) {
-  const { rows, total } = await readExport(exportBuffer, JSZipImpl);
+  const { rows, total, gammeAvant } = await readExport(exportBuffer, JSZipImpl);
   const semaines = [...new Set(rows.map(r => String(r[1] ?? '').trim()).filter(Boolean))].sort();
   const label = labelOpt && labelOpt !== 'auto' ? labelOpt
     : (semaines.length === 1 ? semaines[0] : `${semaines[0]}-${semaines[semaines.length-1]}`);
@@ -310,7 +321,7 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
 
   // noms d'onglets dans workbook.xml
   let wbXml = await zip.file('xl/workbook.xml').async('string');
-  const report = { total, dedup: rows.length, label, sheets: {}, bo: {},
+  const report = { total, dedup: rows.length, gammeAvant, label, sheets: {}, bo: {},
                    ameo: [0,0,0,0], ing: 0, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {} };
   for (const r of rows) {
     const bo = String(r[3] ?? '').trim() || '(sans BO)';
@@ -500,7 +511,8 @@ function renderResult(report) {
     '<div class="kpi rouge"><b>' + report.ameo[0] + '</b><span>AMEO sans date (ingénierie)</span></div>' +
     '<div class="kpi orange"><b>' + report.ameo[1] + '</b><span>AMEO en retard</span></div>' +
     '<div class="kpi orange"><b>' + report.ameo[2] + '</b><span>AMEO trop en avance</span></div>' +
-    '<div class="kpi vert"><b>' + report.ameo[3] + '</b><span>AMEO OK</span></div>';
+    '<div class="kpi vert"><b>' + report.ameo[3] + '</b><span>AMEO OK</span></div>' +
+    '<div class="kpi"><b>' + Math.round((report.gammeAvant ? report.gammeAvant.minutes : 0) / 60).toLocaleString('fr-FR') + ' h</b><span>heures gamme avant dédoublonnage</span></div>';
   window.__report = report;
   initMapZoom();
   renderDashboardTail(report);
@@ -669,6 +681,7 @@ function renderDashboardTail(report) {
   drawMap();
   const max = Math.max(...Object.values(report.types));
   renderAmeoRatios(report);
+  renderGamme(report);
   document.getElementById('bars').innerHTML = Object.entries(report.types)
     .sort((a,b)=>b[1]-a[1]).map(([t,n]) =>
       '<div class="bar-row"><span>'+t+'</span><span class="bar"><i style="width:'+(n/max*100)+'%"></i></span><strong>'+n+'</strong></div>').join('');
@@ -840,6 +853,25 @@ document.getElementById('export-png').addEventListener('click', () => {
   };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
 });
+
+function renderGamme(report) {
+  const el = document.getElementById('gamme');
+  if (!el || !report.gammeAvant) return;
+  const h = mn => Math.round(mn / 60).toLocaleString('fr-FR') + ' h';
+  const group = (title, obj) => {
+    const entries = Object.entries(obj).sort((a,b)=>b[1]-a[1]);
+    const max = Math.max(...entries.map(e=>e[1]), 1);
+    return '<h3 style="color:var(--bleu-fonce)">' + title + '</h3>' + entries.map(([k,mn]) =>
+      '<div class="bar-row"><span>' + k + '</span><span class="bar"><i style="width:' + (mn/max*100) + '%"></i></span><strong>' + h(mn) + '</strong></div>').join('');
+  };
+  el.innerHTML = '<p style="color:var(--muted)">Total avant dédoublonnage : <strong>' + h(report.gammeAvant.minutes) +
+    '</strong> sur ' + report.gammeAvant.lignes.toLocaleString('fr-FR') + ' lignes d\'export (' +
+    report.dedup.toLocaleString('fr-FR') + ' chantiers après doublons).</p>' +
+    group('Par Agence', report.gammeAvant.parAi) +
+    group('Par semaine', report.gammeAvant.parSemaine) +
+    group('Par base opérationnelle', report.gammeAvant.parBo);
+}
+
 </script>
 </body>
 </html>
