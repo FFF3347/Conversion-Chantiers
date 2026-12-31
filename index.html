@@ -64,7 +64,7 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <p id="map-coverage" style="color:var(--muted)"></p>
 <div id="week-filters"></div>
 <div class="no-print" id="basemaps" style="text-align:right;margin:4px 0"><span style="color:var(--muted);font-size:.9rem">Fond : </span><button type="button" class="chip active" data-base="none">Sans fond</button><button type="button" class="chip" data-base="plan">Plan</button><button type="button" class="chip" data-base="sombre">Plan sombre</button><button type="button" class="chip" data-base="topo">Topo</button><button type="button" class="chip" data-base="satellite">🛰️ Satellite</button></div>
-<div class="no-print" style="margin:6px 0"><button type="button" class="chip" id="zoom-in">＋ Zoom</button><button type="button" class="chip" id="zoom-out">－</button><button type="button" class="chip" id="zoom-reset">Vue entière</button><span style="color:var(--muted);font-size:.9rem">molette ou pincement pour zoomer, glisser pour déplacer</span></div>
+<div class="no-print" style="margin:6px 0"><button type="button" class="chip" id="zoom-in">+ Zoom</button><button type="button" class="chip" id="zoom-out">-</button><button type="button" class="chip" id="zoom-reset">Vue entière</button><span style="color:var(--muted);font-size:.9rem">molette ou pincement pour zoomer, glisser pour déplacer</span></div>
 <svg id="map" viewBox="0 0 721 646" role="img" aria-label="Carte des chantiers par base opérationnelle"></svg>
 <div class="legend" id="legend"></div>
 <h2>🚨 Territoires en retard ou trop en avance AMEO</h2>
@@ -499,7 +499,7 @@ let mapFilter = { ai: null, semaine: null };
 const BASEMAPS = {
   none: null,
   plan: zxy => 'https://tile.openstreetmap.org/' + zxy + '.png',
-  sombre: ([z,x,y]) => 'https://basemaps.cartocdn.com/dark_all/' + z + '/' + x + '/' + y + '.png',
+  sombre: zxy => 'https://tile.openstreetmap.org/' + zxy + '.png',
   topo: zxy => 'https://tile.opentopomap.org/' + zxy + '.png',
   satellite: ([z,x,y]) => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x
 };
@@ -524,7 +524,9 @@ function tileLayer(X, Y) {
     for (let ty = Math.floor(latToTile(latMax)); ty <= Math.floor(latToTile(latMin)); ty++) {
       const x0 = X(tileToLon(tx)), x1 = X(tileToLon(tx + 1));
       const y0 = Y(tileToLat(ty)), y1 = Y(tileToLat(ty + 1));
-      out += '<image href="' + url([z, tx, ty]) + '" x="' + x0.toFixed(1) +
+      out += '<image href="' + url([z, tx, ty]) + '"' +
+        (basemap === 'sombre' ? ' style="filter:invert(88%) hue-rotate(180deg) saturate(0.6)"' : '') +
+        ' x="' + x0.toFixed(1) +
         '" y="' + y0.toFixed(1) + '" width="' + (x1-x0).toFixed(1) +
         '" height="' + (y1-y0).toFixed(1) + '" preserveAspectRatio="none"/>';
     }
