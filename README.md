@@ -43,6 +43,12 @@ Après conversion, la page affiche :
   dans le libellé BI uniquement (casse et accents ignorés,
   déconsignation incluse) ; pré-réservation = libellé BI contenant
   pré-réservation, toutes orthographes et casses.
+- **Filtres d'affichage** : type de chantier (liste déroulante),
+  case « Chantier consignation », case « Chantier pré réservé »,
+  combinables (ET), avec compteur « X chantiers affichés / Y » et
+  bouton Réinitialiser. Ils recalculent cartes KPI, carte, ratios
+  et sections du rapport ; le fichier téléchargé reste complet et
+  la comparaison vague précédente n'est pas filtrée.
 - **Charge et capacité** : ressources mobilisées et heures gamme
   avant dédoublonnage, pic journalier, chantiers par jour, top
   bases opérationnelles en charge.
