@@ -49,7 +49,7 @@ contient donc aucune donnée de chantier.
 
 ## Documentation
 
-- [Mode opératoire](docs/mode-operatoire.md) : de l'export Power BI
+- [Mode opératoire](docs/mode-operatoire.md) ([PDF](docs/Mode-operatoire-Conversion-chantiers.pdf)) : de l'export Power BI
   à la publication Teams, pas à pas.
 - [Règles de transformation](docs/regles-transformation.md) :
   dédoublonnage, reclassification Ingénierie, bascule TST+RAC,
