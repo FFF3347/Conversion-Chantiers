@@ -498,9 +498,9 @@ let mapFilter = { ai: null, semaine: null };
 // tuiles en ligne en option (plan, sombre, topo, satellite).
 const BASEMAPS = {
   none: null,
-  plan: zxy => 'https://tile.openstreetmap.org/' + zxy + '.png',
-  sombre: zxy => 'https://tile.openstreetmap.org/' + zxy + '.png',
-  topo: zxy => 'https://tile.opentopomap.org/' + zxy + '.png',
+  plan: ([z,x,y]) => 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png',
+  sombre: ([z,x,y]) => 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png',
+  topo: ([z,x,y]) => 'https://tile.opentopomap.org/' + z + '/' + x + '/' + y + '.png',
   satellite: ([z,x,y]) => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x
 };
 let basemap = 'none';
@@ -572,7 +572,7 @@ function drawMap() {
     for (const ring of dept.rings) {
       if (ring.length < 10) continue;
       svg += '<path d="M' + ring.map(([lon,lat]) => X(lon).toFixed(1)+' '+Y(lat).toFixed(1)).join(' L') +
-        ' Z" fill="#eef4fa" fill-opacity="' + (basemap === 'none' ? 1 : 0.25) + '" stroke="#0057b8" stroke-width="1.6"/>';
+        ' Z" fill="#d7e7f5" fill-opacity="' + (basemap === 'none' ? 1 : 0.25) + '" stroke="#0057b8" stroke-width="1.6"/>';
     }
     const main = dept.rings.reduce((a,b)=>a.length>b.length?a:b);
     const cx = main.reduce((s,p)=>s+p[0],0)/main.length, cy = main.reduce((s,p)=>s+p[1],0)/main.length;
