@@ -177,6 +177,16 @@ function ingenierieLabel(libelle) {
   }
   return 'INGENIERIE';
 }
+// Détail AMEO : 0 sans date, 1 en retard (trop dépassée),
+// 2 trop en avance (trop dans le futur / prog trop anticipée), 3 OK.
+// Marge OK constatée sur l'export : aff_dt_ameo_prev à ±7 jours de la Date Prog.
+function ameoDetail(txt) {
+  if (txt.includes('Pas de date')) return 0;
+  if (txt.includes('trop dépassée')) return 1;
+  if (txt.includes('trop dans le futur') || txt.includes('trop anticipée')) return 2;
+  if (txt.includes('AMEO OK')) return 3;
+  return -1;
+}
 function ameoColor(txt) {
   if (txt.includes('Pas de date') || txt.includes('\u{1F534}')) return 0;
   if (txt.includes('AMEO trop') || txt.includes('\u{1F7E0}')) return 1;
@@ -300,7 +310,7 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
   // noms d'onglets dans workbook.xml
   let wbXml = await zip.file('xl/workbook.xml').async('string');
   const report = { total, dedup: rows.length, label, sheets: {}, bo: {},
-                   ameo: [0,0,0], ing: 0, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {} };
+                   ameo: [0,0,0,0], ing: 0, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {} };
   for (const r of rows) {
     const bo = String(r[3] ?? '').trim() || '(sans BO)';
     report.bo[bo] = report.bo[bo] || { total: 0, ai: {} };
@@ -309,16 +319,16 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
     report.bo[bo].ai[ai] = (report.bo[bo].ai[ai] || 0) + 1;
     // La date AMEO n'est attendue que pour les chantiers Ingénierie.
     const isIng = ING.includes(r[6]);
-    const c = isIng ? ameoColor(String(r[22] ?? '')) : -1;
+    const c = isIng ? ameoDetail(String(r[22] ?? '')) : -1;
     if (isIng) {
       report.ing++;
       if (c >= 0) report.ameo[c]++;
       for (const [group, key] of [['ai', ai], ['semaine', String(r[1] ?? '').trim() || '(sans semaine)'],
                                   ['type', String(r[6] ?? '')]]) {
         const bucket = report.ameoBy[group][key] =
-          report.ameoBy[group][key] || [0,0,0,0];
+          report.ameoBy[group][key] || [0,0,0,0,0];
         if (c >= 0) bucket[c]++;
-        bucket[3]++;
+        bucket[4]++;
       }
     }
     const sem = String(r[1] ?? '').trim();
@@ -329,9 +339,9 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
     const rkey = [bo, ai, sem || '', String(r[7] ?? ''), String(r[9] ?? '')].join('|');
     report.rowsGeo[rkey] = (report.rowsGeo[rkey] || 0) + 1;
     if (isIng) {
-      const ba = report.boAmeo[bo] = report.boAmeo[bo] || [0,0,0,0];
+      const ba = report.boAmeo[bo] = report.boAmeo[bo] || [0,0,0,0,0];
       if (c >= 0) ba[c]++;
-      ba[3]++;
+      ba[4]++;
     }
   }
 
@@ -419,11 +429,11 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
 
 async function exportStats(buffer, JSZipImpl) {
   const { rows, total } = await readExport(buffer, JSZipImpl);
-  const stats = { total, dedup: rows.length, ameo: [0,0,0], ing: 0, ai: {}, types: {} };
+  const stats = { total, dedup: rows.length, ameo: [0,0,0,0], ing: 0, ai: {}, types: {} };
   for (const r of rows) {
     if (ING.includes(r[6])) {
       stats.ing++;
-      const c = ameoColor(String(r[22] ?? ''));
+      const c = ameoDetail(String(r[22] ?? ''));
       if (c >= 0) stats.ameo[c]++;
     }
     const ai = String(r[2] ?? '').trim() || '(sans AI)';
@@ -487,8 +497,9 @@ function renderResult(report) {
   document.getElementById('kpis').innerHTML =
     '<div class="kpi"><b>' + report.dedup + '</b><span>chantiers après doublons</span></div>' +
     '<div class="kpi rouge"><b>' + report.ameo[0] + '</b><span>AMEO sans date (ingénierie)</span></div>' +
-    '<div class="kpi orange"><b>' + report.ameo[1] + '</b><span>AMEO à surveiller</span></div>' +
-    '<div class="kpi vert"><b>' + report.ameo[2] + '</b><span>AMEO OK</span></div>';
+    '<div class="kpi orange"><b>' + report.ameo[1] + '</b><span>AMEO en retard</span></div>' +
+    '<div class="kpi orange"><b>' + report.ameo[2] + '</b><span>AMEO trop en avance</span></div>' +
+    '<div class="kpi vert"><b>' + report.ameo[3] + '</b><span>AMEO OK</span></div>';
   window.__report = report;
   initMapZoom();
   renderDashboardTail(report);
@@ -598,11 +609,15 @@ function drawMap() {
 function renderTopBo(report) {
   // Ce sont les territoires (AI) qui sont en retard, pas les bases.
   const rows = Object.entries(report.ameoBy.ai || {})
-    .sort((a,b) => (b[1][0]+b[1][1]) - (a[1][0]+a[1][1]));
+    .sort((a,b) => (b[1][0]+b[1][1]+b[1][2]) - (a[1][0]+a[1][1]+a[1][2]));
   document.getElementById('top-bo').innerHTML =
-    '<table><tr><th>Territoire</th><th>Sans date</th><th>À surveiller</th><th>OK</th><th>Ingénierie</th><th>% OK</th></tr>' +
-    rows.map(([ai,b]) => '<tr><td>'+ai.replace('AI ','')+'</td><td>'+b[0]+'</td><td>'+b[1]+'</td><td>'+b[2]+
-      '</td><td>'+b[3]+'</td><td>'+Math.round(b[2]/b[3]*100)+'%</td></tr>').join('') + '</table>';
+    '<table><tr><th>Territoire</th><th>Sans date</th><th>En retard</th><th>Trop en avance</th><th>OK</th><th>Ingénierie</th><th>% OK</th></tr>' +
+    rows.map(([ai,b]) => '<tr><td>'+ai.replace('AI ','')+'</td><td>'+b[0]+'</td><td>'+b[1]+'</td><td>'+b[2]+'</td><td>'+b[3]+
+      '</td><td>'+b[4]+'</td><td>'+Math.round(b[3]/b[4]*100)+'%</td></tr>').join('') + '</table>' +
+    '<p style="color:var(--muted)">Marges (statuts Power BI, écart aff_dt_ameo_prev − Date Prog) : ' +
+    '<strong>OK</strong> à ±7 jours ; <strong>en retard</strong> = AMEO trop dépassée, date AMEO plus de 7 jours avant la prog ; ' +
+    '<strong>trop en avance</strong> = AMEO trop dans le futur ou prog trop anticipée, date AMEO plus de 7 jours après la prog ; ' +
+    '<strong>sans date</strong> = pas de date AMEO.</p>';
 }
 function renderComparison(current, previous) {
   const pct = (n,t) => t ? Math.round(n/t*100) : 0;
@@ -612,12 +627,13 @@ function renderComparison(current, previous) {
   let html = '<table><tr><th></th><th>Vague précédente</th><th>Vague actuelle</th><th>Écart</th></tr>' +
     line('Chantiers après doublons', current.dedup, previous.dedup) +
     line('AMEO sans date', current.ameo[0], previous.ameo[0]) +
-    line('AMEO à surveiller', current.ameo[1], previous.ameo[1]) +
-    line('AMEO OK', current.ameo[2], previous.ameo[2]) +
-    line('% AMEO OK (ingénierie)', pct(current.ameo[2],current.ing), pct(previous.ameo[2],previous.ing));
+    line('AMEO en retard', current.ameo[1], previous.ameo[1]) +
+    line('AMEO trop en avance', current.ameo[2], previous.ameo[2]) +
+    line('AMEO OK', current.ameo[3], previous.ameo[3]) +
+    line('% AMEO OK (ingénierie)', pct(current.ameo[3],current.ing), pct(previous.ameo[3],previous.ing));
   const ais = new Set([...Object.keys(current.ameoBy.ai), ...Object.keys(previous.ai)]);
   for (const ai of ais) {
-    const cur = (current.ameoBy.ai[ai] || [0,0,0,0])[3];
+    const cur = (current.ameoBy.ai[ai] || [0,0,0,0,0])[4];
     html += line(ai, cur, previous.ai[ai] || 0);
   }
   document.getElementById('comparison').innerHTML = html + '</table>';
@@ -650,22 +666,22 @@ function renderDashboardTail(report) {
 
 
 function renderAmeoRatios(report) {
-  const colors = ['#d32f2f','#ef8f00','#2e9e5b'];
-  const labels = ['Sans date','À surveiller','OK'];
+  const colors = ['#d32f2f','#e65100','#f9a825','#2e9e5b'];
+  const labels = ['Sans date','En retard','Trop en avance','OK'];
   const pct = (n,t) => t ? Math.round(n/t*100) : 0;
   const bar = (name, b) => {
-    const segs = [0,1,2].map(i => b[i]
-      ? '<span title="' + labels[i] + ' : ' + b[i] + ' (' + pct(b[i],b[3]) + '%)" style="display:block;height:100%;float:left;width:' +
-        (b[i]/b[3]*100) + '%;background:' + colors[i] + '"></span>' : '').join('');
+    const segs = [0,1,2,3].map(i => b[i]
+      ? '<span title="' + labels[i] + ' : ' + b[i] + ' (' + pct(b[i],b[4]) + '%)" style="display:block;height:100%;float:left;width:' +
+        (b[i]/b[4]*100) + '%;background:' + colors[i] + '"></span>' : '').join('');
     return '<div class="bar-row"><span>' + name + '</span>' +
       '<span class="bar" style="display:block">' + segs + '</span>' +
       '<strong>' + pct(b[2],b[3]) + '% OK</strong></div>' +
       '<div style="color:var(--muted);font-size:.85rem;margin:-2px 0 8px 180px">' +
-      labels.map((l,i)=>l+' '+b[i]+' ('+pct(b[i],b[3])+'%)').join(' · ') + ' — total ' + b[3] + '</div>';
+      labels.map((l,i)=>l+' '+b[i]+' ('+pct(b[i],b[4])+'%)').join(' · ') + ' — total ' + b[3] + '</div>';
   };
   const group = (title, obj) => '<h3 style="color:var(--bleu-fonce)">' + title + '</h3>' +
-    Object.entries(obj).sort((a,b)=>b[1][3]-a[1][3]).map(([k,b])=>bar(k,b)).join('');
-  const total = [report.ameo[0],report.ameo[1],report.ameo[2],report.ing];
+    Object.entries(obj).sort((a,b)=>b[1][4]-a[1][4]).map(([k,b])=>bar(k,b)).join('');
+  const total = [...report.ameo, report.ing];
   document.getElementById('ameo-ratios').innerHTML =
     bar('Ensemble ingénierie', total) +
     group('Par AI', report.ameoBy.ai) +
