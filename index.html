@@ -613,9 +613,17 @@ function renderTopBo(report) {
   const rows = Object.entries(report.ameoBy.ai || {})
     .sort((a,b) => (b[1][0]+b[1][1]+b[1][2]) - (a[1][0]+a[1][1]+a[1][2]));
   document.getElementById('top-bo').innerHTML =
-    '<table><tr><th>Territoire</th><th>Sans date</th><th>En retard</th><th>Trop en avance</th><th>OK</th><th>Ingénierie</th><th>% OK</th></tr>' +
-    rows.map(([ai,b]) => '<tr><td>'+ai.replace('AI ','')+'</td><td>'+b[0]+'</td><td>'+b[1]+'</td><td>'+b[2]+'</td><td>'+b[3]+
-      '</td><td>'+b[4]+'</td><td>'+Math.round(b[3]/b[4]*100)+'%</td></tr>').join('') + '</table>' +
+    '<table><tr><th>Territoire</th>' +
+    '<th style="background:#d32f2f;color:#fff">Sans date</th>' +
+    '<th style="background:#e65100;color:#fff">En retard</th>' +
+    '<th style="background:#f9a825;color:#fff">Trop en avance</th>' +
+    '<th style="background:#2e9e5b;color:#fff">OK</th><th>Ingénierie</th><th>% OK</th></tr>' +
+    rows.map(([ai,b]) => '<tr><td>'+ai.replace('AI ','')+'</td>' +
+      '<td style="background:#fdecea">'+b[0]+'</td>' +
+      '<td style="background:#fbe9e7">'+b[1]+'</td>' +
+      '<td style="background:#fff8e1">'+b[2]+'</td>' +
+      '<td style="background:#e8f5e9">'+b[3]+'</td>' +
+      '<td>'+b[4]+'</td><td>'+Math.round(b[3]/b[4]*100)+'%</td></tr>').join('') + '</table>' +
     '<p style="color:var(--muted)">Marges (statuts Power BI, écart aff_dt_ameo_prev − Date Prog) : ' +
     '<strong>OK</strong> à ±7 jours ; <strong>en retard</strong> = AMEO trop dépassée, date AMEO plus de 7 jours avant la prog ; ' +
     '<strong>trop en avance</strong> = AMEO trop dans le futur ou prog trop anticipée, date AMEO plus de 7 jours après la prog ; ' +
