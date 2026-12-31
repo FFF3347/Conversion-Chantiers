@@ -708,10 +708,16 @@ function initMapZoom() {
   }, { passive: false });
   const pointers = new Map();
   let lastDist = 0;
+  let downAt = null, dragged = false;
   svg.addEventListener('pointerdown', e => {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    svg.setPointerCapture(e.pointerId);
-    svg.style.cursor = 'grabbing';
+    downAt = { x: e.clientX, y: e.clientY }; dragged = false;
+  });
+  svg.addEventListener('click', e => {
+    if (dragged) return;
+    const b = e.target.closest && e.target.closest('.bubble');
+    const info = document.getElementById('map-info');
+    if (b && info) info.textContent = b.dataset.detail;
   });
   svg.addEventListener('pointermove', e => {
     if (!pointers.has(e.pointerId)) return;
@@ -719,6 +725,10 @@ function initMapZoom() {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const rect = svg.getBoundingClientRect();
     if (pointers.size === 1) {
+      if (!dragged && downAt &&
+          Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5) return;
+      if (!dragged) { dragged = true; svg.setPointerCapture(e.pointerId);
+        svg.style.cursor = 'grabbing'; }
       mapView.x -= (e.clientX - prev.x) / rect.width * mapView.w;
       mapView.y -= (e.clientY - prev.y) / rect.height * mapView.h;
       applyMapView();
