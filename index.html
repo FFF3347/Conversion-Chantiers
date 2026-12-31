@@ -594,11 +594,12 @@ function drawMap() {
     const { lat, lon, label } = info;
     const ai = Object.entries(info.ai).sort((a,b)=>b[1]-a[1])[0][0];
     const r = (info.precise ? 4.5 : 7) + Math.sqrt(info.total) * (info.precise ? 1.6 : 2.1);
-    svg += '<circle cx="'+X(lon)+'" cy="'+Y(lat)+'" r="'+r.toFixed(1)+'" fill="'+(AI_COLORS[ai]||'#78909c')+
+    svg += '<circle class="bubble" data-detail="' + label + ' — ' + info.total + ' chantier(s), ' + ai +
+      (info.precise ? '' : ' (placés sur la base opérationnelle)') + '" style="cursor:pointer" cx="'+X(lon)+'" cy="'+Y(lat)+'" r="'+r.toFixed(1)+'" fill="'+(AI_COLORS[ai]||'#78909c')+
       '" fill-opacity="' + (info.precise ? 0.85 : 0.45) + '" stroke="' + (info.precise ? '#fff' : '#33424f') + '" stroke-width="1.6"' + (info.precise ? '' : ' stroke-dasharray="4 3"') + '><title>' + label + ' — ' + info.total +
       ' chantiers\n' + Object.entries(info.labels).map(([b,n])=>b+' : '+n).join('\n') + '</title></circle>' +
       '<text x="'+X(lon)+'" y="'+(Y(lat)+4)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" pointer-events="none">' + info.total + '</text>' +
-      (info.total >= 8 ? '<text x="'+X(lon)+'" y="'+(Y(lat)-r-4)+'" text-anchor="middle" font-size="12.5" fill="#1c2733">' + label.split(' (')[0] + '</text>' : '');
+      (info.total >= 8 ? '<text x="'+X(lon)+'" y="'+(Y(lat)-r-4)+'" text-anchor="middle" font-size="12.5" fill="#1c2733" pointer-events="none">' + label.split(' (')[0] + '</text>' : '');
   }
   document.getElementById('map').innerHTML = svg;
   document.querySelectorAll('#legend [data-ai]').forEach(el =>
