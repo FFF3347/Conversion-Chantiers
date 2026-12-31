@@ -685,9 +685,9 @@ function renderAmeoRatios(report) {
         (b[i]/b[4]*100) + '%;background:' + colors[i] + '"></span>' : '').join('');
     return '<div class="bar-row"><span>' + name + '</span>' +
       '<span class="bar" style="display:block">' + segs + '</span>' +
-      '<strong>' + pct(b[2],b[3]) + '% OK</strong></div>' +
+      '<strong>' + pct(b[3],b[4]) + '% OK</strong></div>' +
       '<div style="color:var(--muted);font-size:.85rem;margin:-2px 0 8px 180px">' +
-      labels.map((l,i)=>l+' '+b[i]+' ('+pct(b[i],b[4])+'%)').join(' · ') + ' — total ' + b[3] + '</div>';
+      labels.map((l,i)=>l+' '+b[i]+' ('+pct(b[i],b[4])+'%)').join(' · ') + ' — total ' + b[4] + '</div>';
   };
   const group = (title, obj) => '<h3 style="color:var(--bleu-fonce)">' + title + '</h3>' +
     Object.entries(obj).sort((a,b)=>b[1][4]-a[1][4]).map(([k,b])=>bar(k,b)).join('');
