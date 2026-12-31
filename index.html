@@ -79,6 +79,8 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <div id="gamme"></div>
 <h2>🔑 Accès renseigné</h2>
 <div id="acces"></div>
+<h2>🔒 Consignation et pré-réservation</h2>
+<div id="relief"></div>
 <h2>📦 Charge et capacité</h2>
 <div id="charge"></div>
 <h2>🧹 Qualité des données</h2>
@@ -365,7 +367,9 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
   // noms d'onglets dans workbook.xml
   let wbXml = await zip.file('xl/workbook.xml').async('string');
   const report = { total, dedup: rows.length, gammeAvant, label, sheets: {}, bo: {},
-                   ameo: [0,0,0,0], ing: 0, acces: { renseigne: 0, total: 0, parAi: {} }, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {},
+                   ameo: [0,0,0,0], ing: 0, acces: { renseigne: 0, total: 0, parAi: {} },
+                   relief: { consignation: { total: 0, parAi: {}, parSemaine: {}, parMois: {} },
+                             preReservation: { total: 0, parAi: {}, parSemaine: {}, parMois: {} } }, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {},
                    kpi: { jours: {}, domaine: {}, ingParSemaine: {}, mois: {}, numeros: {},
                           qualite: { chargeIngManq: 0, prepManq: 0, agenceProgVide: 0, signee: 0 },
                           er: { sans: 0, total: 0 } } };
@@ -395,6 +399,22 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
     if (String(r[15] ?? '').trim()) { report.acces.renseigne++; acc[0]++; }
     const sem = String(r[1] ?? '').trim();
     if (sem) report.semaines[sem] = (report.semaines[sem] || 0) + 1;
+    // ---- Mise en relief : consignation et BI de pré-réservation ----
+    // Définitions arbitrées : libellé BI uniquement, casse et accents ignorés.
+    const libBI = String(r[9] ?? '').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const mkRelief = moisKey(r[16]);
+    for (const [cle, touche] of [['consignation', libBI.includes('consignation')],
+                                 ['preReservation', /pre[\s\-_]*reservation/.test(libBI)]]) {
+      const rel = report.relief[cle];
+      if (touche) rel.total++;
+      for (const [champ, k] of [['parAi', ai], ['parSemaine', sem || '(sans semaine)'],
+                                ['parMois', mkRelief]]) {
+        if (!k) continue;
+        const b = rel[champ][k] = rel[champ][k] || [0, 0];
+        b[1]++; if (touche) b[0]++;
+      }
+    }
     // ---- KPI charge / qualité / métier / tendances ----
     const kpi = report.kpi, q = kpi.qualite;
     const vide = v => { const t = String(v ?? '').trim(); return !t || t === '(Vide)'; };
@@ -597,7 +617,13 @@ function renderResult(report) {
     '<div class="kpi"><b>' + Math.round((report.gammeAvant ? report.gammeAvant.minutes : 0) / 60).toLocaleString('fr-FR') + ' h</b><span>heures gamme avant dédoublonnage</span></div>' +
     '<div class="kpi"><b>' + (report.acces && report.acces.total ? Math.round(report.acces.renseigne/report.acces.total*100) : 0) + ' %</b><span>chantiers avec accès renseigné</span></div>' +
     '<div class="kpi"><b>' + (report.ing ? Math.round(report.ameo[3]/report.ing*100) : 0) + ' %</b><span>AMEO OK (ingénierie)</span></div>' +
-    '<div class="kpi"><b>' + (report.gammeAvant ? Math.round(report.gammeAvant.ressources || 0).toLocaleString('fr-FR') : 0) + '</b><span>ressources mobilisées avant dédoublonnage</span></div>';
+    '<div class="kpi"><b>' + (report.gammeAvant ? Math.round(report.gammeAvant.ressources || 0).toLocaleString('fr-FR') : 0) + '</b><span>ressources mobilisées avant dédoublonnage</span></div>' +
+    '<div class="kpi orange"><b>' + (report.relief ? report.relief.consignation.total : 0) + ' (' +
+      (report.dedup && report.relief ? Math.round(report.relief.consignation.total/report.dedup*100) : 0) +
+      ' %)</b><span>chantiers consignation (libellé BI)</span></div>' +
+    '<div class="kpi orange"><b>' + (report.relief ? report.relief.preReservation.total : 0) + ' (' +
+      (report.dedup && report.relief ? Math.round(report.relief.preReservation.total/report.dedup*100) : 0) +
+      ' %)</b><span>chantiers avec BI de pré-réservation</span></div>';
   window.__report = report;
   initMapZoom();
   renderDashboardTail(report);
@@ -768,6 +794,7 @@ function renderDashboardTail(report) {
   renderAmeoRatios(report);
   renderGamme(report);
   renderAcces(report);
+  renderRelief(report);
   renderKpiSections(report);
   document.getElementById('bars').innerHTML = Object.entries(report.types)
     .sort((a,b)=>b[1]-a[1]).map(([t,n]) =>
@@ -1086,6 +1113,30 @@ function renderKpiSections(report) {
     barRows(recurrents.slice(0,15).map(([num,n])=>['N° ' + num, n])));
 }
 
+
+function renderRelief(report) {
+  const el = document.getElementById('relief');
+  if (!el || !report.relief) return;
+  const pct = (n,t) => t ? Math.round(n/t*100) : 0;
+  const h3 = t => '<h3 style="color:var(--bleu-fonce)">' + t + '</h3>';
+  const bloc = (titre, rel, def) =>
+    h3(titre) +
+    '<p style="color:var(--muted)">Total : <strong>' + rel.total + ' chantiers (' +
+      pct(rel.total, report.dedup) + ' %)</strong> sur ' + report.dedup +
+      ' après doublons. ' + def + '</p>' +
+    h3('Par Agence') +
+    pctBarRows(Object.entries(rel.parAi).sort((a,b)=>b[1][0]-a[1][0])
+      .map(([ai,v]) => [ai.replace('AI ',''), v[0], v[1]])) +
+    h3('Par semaine') +
+    pctBarRows(Object.entries(rel.parSemaine).sort().map(([s,v]) => [s, v[0], v[1]])) +
+    h3('Par mois') +
+    pctBarRows(Object.entries(rel.parMois).sort().map(([k,v]) => [moisLabel(k), v[0], v[1]]));
+  el.innerHTML =
+    bloc('Chantiers consignation', report.relief.consignation,
+      'Définition : « consignation » dans le libellé BI, casse et accents ignorés (déconsignation incluse).') +
+    bloc('Chantiers avec BI de pré-réservation', report.relief.preReservation,
+      'Définition : pré-réservation dans le libellé BI, toutes orthographes et casses.');
+}
 </script>
 </body>
 </html>

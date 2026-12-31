@@ -37,6 +37,12 @@ Après conversion, la page affiche :
   pourcentages, pour l'ensemble, par AI, par semaine et par type.
   La date AMEO n'étant attendue que pour les chantiers Ingénierie,
   seuls ils sont comptés dans les indicateurs AMEO.
+- **Consignation et pré-réservation** : cartes KPI et section en
+  relief, total et % des chantiers après doublons, détail par
+  agence, par semaine et par mois. Consignation = « consignation »
+  dans le libellé BI uniquement (casse et accents ignorés,
+  déconsignation incluse) ; pré-réservation = libellé BI contenant
+  pré-réservation, toutes orthographes et casses.
 - **Charge et capacité** : ressources mobilisées et heures gamme
   avant dédoublonnage, pic journalier, chantiers par jour, top
   bases opérationnelles en charge.
