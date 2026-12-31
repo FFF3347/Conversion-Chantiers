@@ -695,7 +695,7 @@ function renderAmeoRatios(report) {
   const total = [...report.ameo, report.ing];
   document.getElementById('ameo-ratios').innerHTML =
     bar('Ensemble ingénierie', total) +
-    group('Par AI', report.ameoBy.ai) +
+    group('Par Agence', report.ameoBy.ai) +
     group('Par semaine', report.ameoBy.semaine) +
     group('Par type de chantier', report.ameoBy.type);
 }
