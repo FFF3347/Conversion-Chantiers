@@ -77,6 +77,8 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <div id="ameo-ratios"></div>
 <h2>⏱️ Charge — heures gamme avant dédoublonnage</h2>
 <div id="gamme"></div>
+<h2>🔑 Accès renseigné</h2>
+<div id="acces"></div>
 <h2>📊 Répartition globale type chantiers</h2>
 <div id="bars"></div>
 <div class="row no-print"><button type="button" id="export-png">Exporter la carte en PNG</button><button type="button" id="export-pdf">Imprimer / PDF du rapport</button></div>
@@ -322,7 +324,7 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
   // noms d'onglets dans workbook.xml
   let wbXml = await zip.file('xl/workbook.xml').async('string');
   const report = { total, dedup: rows.length, gammeAvant, label, sheets: {}, bo: {},
-                   ameo: [0,0,0,0], ing: 0, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {} };
+                   ameo: [0,0,0,0], ing: 0, acces: { renseigne: 0, total: 0, parAi: {} }, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {} };
   for (const r of rows) {
     const bo = String(r[3] ?? '').trim() || '(sans BO)';
     report.bo[bo] = report.bo[bo] || { total: 0, ai: {} };
@@ -343,6 +345,10 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
         bucket[4]++;
       }
     }
+    report.acces.total++;
+    const acc = report.acces.parAi[ai] = report.acces.parAi[ai] || [0,0];
+    acc[1]++;
+    if (String(r[15] ?? '').trim()) { report.acces.renseigne++; acc[0]++; }
     const sem = String(r[1] ?? '').trim();
     if (sem) report.semaines[sem] = (report.semaines[sem] || 0) + 1;
     report.types[r[6]] = (report.types[r[6]] || 0) + 1;
@@ -441,7 +447,7 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
 
 async function exportStats(buffer, JSZipImpl) {
   const { rows, total } = await readExport(buffer, JSZipImpl);
-  const stats = { total, dedup: rows.length, ameo: [0,0,0,0], ing: 0, ai: {}, types: {} };
+  const stats = { total, dedup: rows.length, ameo: [0,0,0,0], ing: 0, acces: { renseigne: 0, total: 0, parAi: {} }, ai: {}, types: {} };
   for (const r of rows) {
     if (ING.includes(r[6])) {
       stats.ing++;
@@ -682,6 +688,7 @@ function renderDashboardTail(report) {
   const max = Math.max(...Object.values(report.types));
   renderAmeoRatios(report);
   renderGamme(report);
+  renderAcces(report);
   document.getElementById('bars').innerHTML = Object.entries(report.types)
     .sort((a,b)=>b[1]-a[1]).map(([t,n]) =>
       '<div class="bar-row"><span>'+t+'</span><span class="bar"><i style="width:'+(n/max*100)+'%"></i></span><strong>'+n+'</strong></div>').join('');
@@ -870,6 +877,17 @@ function renderGamme(report) {
     group('Par Agence', report.gammeAvant.parAi) +
     group('Par semaine', report.gammeAvant.parSemaine) +
     group('Par base opérationnelle', report.gammeAvant.parBo);
+}
+
+function renderAcces(report) {
+  const el = document.getElementById('acces');
+  if (!el || !report.acces) return;
+  const pct = (n,t) => t ? Math.round(n/t*100) : 0;
+  el.innerHTML = '<p style="color:var(--muted)">Global : <strong>' + pct(report.acces.renseigne, report.acces.total) +
+    ' %</strong> (' + report.acces.renseigne + ' / ' + report.acces.total + ' chantiers après doublons).</p>' +
+    Object.entries(report.acces.parAi).sort((a,b)=>pct(b[1][0],b[1][1])-pct(a[1][0],a[1][1])).map(([ai,v]) =>
+      '<div class="bar-row"><span>' + ai.replace('AI ','') + '</span><span class="bar"><i style="width:' + pct(v[0],v[1]) + '%"></i></span><strong>' + pct(v[0],v[1]) + ' %</strong></div>' +
+      '<div style="color:var(--muted);font-size:.85rem;margin:-2px 0 8px 180px">' + v[0] + ' / ' + v[1] + ' chantiers</div>').join('');
 }
 
 </script>
