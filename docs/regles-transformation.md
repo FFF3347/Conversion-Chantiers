@@ -42,9 +42,12 @@ STANDARD. Hors TST, un STANDARD en affaire RAC reste STANDARD.
 ## AMEO
 
 - `Statut AMEO Programmation` conservé en colonne W, masquée.
-- Pastille en vraie couleur sur le statut et sur la date
-  `aff_dt_ameo_prev` (colonne X, visible) : rouge « pas de date »,
-  orange « trop dans le futur / trop dépassée », vert « AMEO OK ».
+- La date AMEO n'est attendue que pour les chantiers Ingénierie :
+  pastille en vraie couleur sur le statut et sur la date
+  `aff_dt_ameo_prev` (colonne X, visible) pour eux seuls — rouge
+  « pas de date », orange « trop dans le futur / trop dépassée »,
+  vert « AMEO OK ». Les autres types ne sont pas colorés et ne
+  comptent pas dans les indicateurs AMEO du rapport.
 - Colonnes manuelles décalées en Y:AC.
 - Dates affichées en jj/mm/aaaa.
 

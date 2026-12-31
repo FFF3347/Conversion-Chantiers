@@ -26,7 +26,9 @@ Dans le rapport affiché après conversion :
 - Comptages par onglet et total après doublons.
 - Carte : répartition géographique, taux de localisation à la
   commune, filtres par AI et par semaine.
-- Ratio AMEO par AI, semaine et type ; top des bases en retard.
+- Ratio AMEO par AI, semaine et type (chantiers Ingénierie
+  uniquement, seuls concernés par la date AMEO) ; top des bases
+  en retard.
 - Comparaison avec la vague précédente, si elle a été déposée.
 
 Dans le classeur téléchargé :

@@ -63,13 +63,14 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <div class="kpis" id="kpis"></div>
 <p id="map-coverage" style="color:var(--muted)"></p>
 <div id="week-filters"></div>
-<svg id="map" viewBox="0 0 900 620" role="img" aria-label="Carte des chantiers par base opérationnelle"></svg>
+<svg id="map" viewBox="0 0 721 646" role="img" aria-label="Carte des chantiers par base opérationnelle"></svg>
 <div class="legend" id="legend"></div>
 <h2>🚨 Top des bases en retard AMEO</h2>
 <div id="top-bo"></div>
 <h2>📈 Comparaison vague précédente</h2>
 <div id="comparison"><p style="color:var(--muted)">Dépose l'export de la vague précédente ci-dessus pour comparer.</p></div>
 <h2>🎯 Ratio AMEO par catégorie</h2>
+<p style="color:var(--muted)">La date AMEO n'est attendue que pour les chantiers Ingénierie : seuls ils sont comptés ici, dans les KPI AMEO et dans le top des bases.</p>
 <div id="ameo-ratios"></div>
 <h2>📊 Répartition</h2>
 <div id="bars"></div>
@@ -85,7 +86,7 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <div class="card"><h3>Dédoublonnage</h3><p>Doublons supprimés sur AI / BO / N° de chantier / Date Prog, première occurrence conservée.</p></div>
 <div class="card"><h3>Reclassification Ingénierie</h3><p>ER, MOED et AI déduits du libellé ; bascule des TST HTA en affaire RAC vers l'Ingénierie.</p></div>
 <div class="card"><h3>Ventilation par AI</h3><p>Un onglet par AI, TST avec son tableau « Autres », et le Global complet.</p></div>
-<div class="card"><h3>Pastille AMEO</h3><p>Statut AMEO conservé en colonne masquée, pastille rouge / orange / verte sur la date prévue.</p></div>
+<div class="card"><h3>Pastille AMEO</h3><p>Statut AMEO conservé en colonne masquée, pastille rouge / orange / verte sur la date prévue, pour les chantiers Ingénierie (seuls concernés).</p></div>
 <div class="card"><h3>Colonnes manuelles</h3><p>Priorisation, Date de reprog, Commentaires, Prépa OK ? et Client prêt ? ajoutées vides.</p></div>
 <div class="card"><h3>Dates lisibles</h3><p>Affichées en jj/mm/aaaa, suffixe des onglets déduit des semaines de l'export.</p></div>
 </div>
@@ -297,21 +298,26 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
   // noms d'onglets dans workbook.xml
   let wbXml = await zip.file('xl/workbook.xml').async('string');
   const report = { total, dedup: rows.length, label, sheets: {}, bo: {},
-                   ameo: [0,0,0], semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {} };
+                   ameo: [0,0,0], ing: 0, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {} };
   for (const r of rows) {
     const bo = String(r[3] ?? '').trim() || '(sans BO)';
     report.bo[bo] = report.bo[bo] || { total: 0, ai: {} };
     report.bo[bo].total++;
     const ai = String(r[2] ?? '').trim() || '(sans AI)';
     report.bo[bo].ai[ai] = (report.bo[bo].ai[ai] || 0) + 1;
-    const c = ameoColor(String(r[22] ?? ''));
-    if (c >= 0) report.ameo[c]++;
-    for (const [group, key] of [['ai', ai], ['semaine', String(r[1] ?? '').trim() || '(sans semaine)'],
-                                ['type', String(r[6] ?? '')]]) {
-      const bucket = report.ameoBy[group][key] =
-        report.ameoBy[group][key] || [0,0,0,0];
-      if (c >= 0) bucket[c]++;
-      bucket[3]++;
+    // La date AMEO n'est attendue que pour les chantiers Ingénierie.
+    const isIng = ING.includes(r[6]);
+    const c = isIng ? ameoColor(String(r[22] ?? '')) : -1;
+    if (isIng) {
+      report.ing++;
+      if (c >= 0) report.ameo[c]++;
+      for (const [group, key] of [['ai', ai], ['semaine', String(r[1] ?? '').trim() || '(sans semaine)'],
+                                  ['type', String(r[6] ?? '')]]) {
+        const bucket = report.ameoBy[group][key] =
+          report.ameoBy[group][key] || [0,0,0,0];
+        if (c >= 0) bucket[c]++;
+        bucket[3]++;
+      }
     }
     const sem = String(r[1] ?? '').trim();
     if (sem) report.semaines[sem] = (report.semaines[sem] || 0) + 1;
@@ -320,9 +326,11 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
     report.geo[gkey] = (report.geo[gkey] || 0) + 1;
     const rkey = [bo, ai, sem || '', String(r[7] ?? ''), String(r[9] ?? '')].join('|');
     report.rowsGeo[rkey] = (report.rowsGeo[rkey] || 0) + 1;
-    const ba = report.boAmeo[bo] = report.boAmeo[bo] || [0,0,0,0];
-    if (c >= 0) ba[c]++;
-    ba[3]++;
+    if (isIng) {
+      const ba = report.boAmeo[bo] = report.boAmeo[bo] || [0,0,0,0];
+      if (c >= 0) ba[c]++;
+      ba[3]++;
+    }
   }
 
   for (let i = 0; i < SHEETS.length; i++) {
@@ -347,7 +355,7 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
     const tail = xml.slice(tailStart);
     let body = '';
     ing.forEach((row, k) => {
-      body += rowXml(12 + k, row, dataStyles, ameoColor(String(row[22] ?? '')));
+      body += rowXml(12 + k, row, dataStyles, ING.includes(row[6]) ? ameoColor(String(row[22] ?? '')) : -1);
     });
     const last = 11 + ing.length;
     let lastAll = last, header2 = null;
@@ -357,7 +365,7 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
       body += `<row r="${titleRow}">${cellXml(titleRow, 1, 'Autres', styles.autres)}</row>`;
       body += rowXml(header2, HEADERS, styles.header, -1);
       autres.forEach((row, k) => {
-        body += rowXml(header2 + 1 + k, row, dataStyles, ameoColor(String(row[22] ?? '')));
+        body += rowXml(header2 + 1 + k, row, dataStyles, ING.includes(row[6]) ? ameoColor(String(row[22] ?? '')) : -1);
       });
       lastAll = header2 + autres.length;
       report.sheets[display] = { ingenierie: ing.length, autres: autres.length };
@@ -409,10 +417,13 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
 
 async function exportStats(buffer, JSZipImpl) {
   const { rows, total } = await readExport(buffer, JSZipImpl);
-  const stats = { total, dedup: rows.length, ameo: [0,0,0], ai: {}, types: {} };
+  const stats = { total, dedup: rows.length, ameo: [0,0,0], ing: 0, ai: {}, types: {} };
   for (const r of rows) {
-    const c = ameoColor(String(r[22] ?? ''));
-    if (c >= 0) stats.ameo[c]++;
+    if (ING.includes(r[6])) {
+      stats.ing++;
+      const c = ameoColor(String(r[22] ?? ''));
+      if (c >= 0) stats.ameo[c]++;
+    }
     const ai = String(r[2] ?? '').trim() || '(sans AI)';
     stats.ai[ai] = (stats.ai[ai] || 0) + 1;
     stats.types[r[6]] = (stats.types[r[6]] || 0) + 1;
@@ -473,7 +484,7 @@ function renderResult(report) {
   document.getElementById('result').hidden = false;
   document.getElementById('kpis').innerHTML =
     '<div class="kpi"><b>' + report.dedup + '</b><span>chantiers après doublons</span></div>' +
-    '<div class="kpi rouge"><b>' + report.ameo[0] + '</b><span>AMEO sans date</span></div>' +
+    '<div class="kpi rouge"><b>' + report.ameo[0] + '</b><span>AMEO sans date (ingénierie)</span></div>' +
     '<div class="kpi orange"><b>' + report.ameo[1] + '</b><span>AMEO à surveiller</span></div>' +
     '<div class="kpi vert"><b>' + report.ameo[2] + '</b><span>AMEO OK</span></div>';
   window.__report = report;
@@ -509,9 +520,11 @@ function drawMap() {
     ? located + ' chantiers sur ' + totalFiltered + ' (' + Math.round(located/totalFiltered*100) +
       ' %) localisés à la commune depuis le libellé ; les autres sont placés sur leur base opérationnelle (bulles cerclées).'
     : '';
-  const lonMin=-1.95, lonMax=0.95, latMin=42.65, latMax=44.55, W=900, H=620;
-  const X = lon => (lon-lonMin)/(lonMax-lonMin)*W;
-  const Y = lat => (latMax-lat)/(latMax-latMin)*H;
+  // Projection à échelle réelle : 1° de longitude vaut cos(latitude)
+  // fois 1° de latitude, sinon la carte est écrasée.
+  const lonMin=-1.95, latMax=44.55, scale=340, cosLat=Math.cos(43.6*Math.PI/180);
+  const X = lon => (lon-lonMin)*cosLat*scale;
+  const Y = lat => (latMax-lat)*scale;
   let svg = '';
   for (const [code, dept] of Object.entries(DEPTS)) {
     for (const ring of dept.rings) {
@@ -560,7 +573,7 @@ function renderComparison(current, previous) {
     line('AMEO sans date', current.ameo[0], previous.ameo[0]) +
     line('AMEO à surveiller', current.ameo[1], previous.ameo[1]) +
     line('AMEO OK', current.ameo[2], previous.ameo[2]) +
-    line('% AMEO OK', pct(current.ameo[2],current.dedup), pct(previous.ameo[2],previous.dedup));
+    line('% AMEO OK (ingénierie)', pct(current.ameo[2],current.ing), pct(previous.ameo[2],previous.ing));
   const ais = new Set([...Object.keys(current.ameoBy.ai), ...Object.keys(previous.ai)]);
   for (const ai of ais) {
     const cur = (current.ameoBy.ai[ai] || [0,0,0,0])[3];
@@ -611,9 +624,9 @@ function renderAmeoRatios(report) {
   };
   const group = (title, obj) => '<h3 style="color:var(--bleu-fonce)">' + title + '</h3>' +
     Object.entries(obj).sort((a,b)=>b[1][3]-a[1][3]).map(([k,b])=>bar(k,b)).join('');
-  const total = [report.ameo[0],report.ameo[1],report.ameo[2],report.dedup];
+  const total = [report.ameo[0],report.ameo[1],report.ameo[2],report.ing];
   document.getElementById('ameo-ratios').innerHTML =
-    bar('Ensemble', total) +
+    bar('Ensemble ingénierie', total) +
     group('Par AI', report.ameoBy.ai) +
     group('Par semaine', report.ameoBy.semaine) +
     group('Par type de chantier', report.ameoBy.type);
@@ -660,10 +673,10 @@ document.getElementById('export-png').addEventListener('click', () => {
   const img = new Image();
   img.onload = () => {
     const canvas = document.createElement('canvas');
-    canvas.width = 1800; canvas.height = 1240;
+    canvas.width = 1442; canvas.height = 1292;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,1800,1240);
-    ctx.drawImage(img, 0, 0, 1800, 1240);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,1442,1292);
+    ctx.drawImage(img, 0, 0, 1442, 1292);
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = 'carte-chantiers.png'; a.click();

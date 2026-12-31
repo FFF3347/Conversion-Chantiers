@@ -35,6 +35,8 @@ Après conversion, la page affiche :
   écarts de chantiers, de statuts AMEO et par AI.
 - **Ratio AMEO par catégorie** : barres rouge / orange / vert avec
   pourcentages, pour l'ensemble, par AI, par semaine et par type.
+  La date AMEO n'étant attendue que pour les chantiers Ingénierie,
+  seuls ils sont comptés dans les indicateurs AMEO.
 - **Répartition par type de chantier**, export de la carte en PNG
   et impression / PDF du rapport.
 
