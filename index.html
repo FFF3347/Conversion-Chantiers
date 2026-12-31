@@ -67,12 +67,12 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <div class="no-print" style="margin:6px 0"><button type="button" class="chip" id="zoom-in">＋ Zoom</button><button type="button" class="chip" id="zoom-out">－</button><button type="button" class="chip" id="zoom-reset">Vue entière</button><span style="color:var(--muted);font-size:.9rem">molette ou pincement pour zoomer, glisser pour déplacer</span></div>
 <svg id="map" viewBox="0 0 721 646" role="img" aria-label="Carte des chantiers par base opérationnelle"></svg>
 <div class="legend" id="legend"></div>
-<h2>🚨 Top des bases en retard AMEO</h2>
+<h2>🚨 Territoires en retard AMEO</h2>
 <div id="top-bo"></div>
 <h2>📈 Comparaison vague précédente</h2>
 <div id="comparison"><p style="color:var(--muted)">Dépose l'export de la vague précédente ci-dessus pour comparer.</p></div>
 <h2>🎯 Ratio AMEO par catégorie</h2>
-<p style="color:var(--muted)">La date AMEO n'est attendue que pour les chantiers Ingénierie : seuls ils sont comptés ici, dans les KPI AMEO et dans le top des bases.</p>
+<p style="color:var(--muted)">La date AMEO n'est attendue que pour les chantiers Ingénierie : seuls ils sont comptés ici, dans les KPI AMEO et dans le classement des territoires.</p>
 <div id="ameo-ratios"></div>
 <h2>📊 Répartition</h2>
 <div id="bars"></div>
@@ -594,13 +594,12 @@ function drawMap() {
     el.classList.toggle('active', (el.dataset.sem || null) === mapFilter.semaine));
 }
 function renderTopBo(report) {
-  const rows = Object.entries(report.boAmeo || {})
-    .filter(([,b]) => b[3] >= 5)
-    .sort((a,b) => (b[1][0]+b[1][1]) - (a[1][0]+a[1][1]))
-    .slice(0, 10);
+  // Ce sont les territoires (AI) qui sont en retard, pas les bases.
+  const rows = Object.entries(report.ameoBy.ai || {})
+    .sort((a,b) => (b[1][0]+b[1][1]) - (a[1][0]+a[1][1]));
   document.getElementById('top-bo').innerHTML =
-    '<table><tr><th>Base</th><th>Sans date</th><th>À surveiller</th><th>OK</th><th>Total</th><th>% OK</th></tr>' +
-    rows.map(([bo,b]) => '<tr><td>'+bo+'</td><td>'+b[0]+'</td><td>'+b[1]+'</td><td>'+b[2]+
+    '<table><tr><th>Territoire</th><th>Sans date</th><th>À surveiller</th><th>OK</th><th>Ingénierie</th><th>% OK</th></tr>' +
+    rows.map(([ai,b]) => '<tr><td>'+ai.replace('AI ','')+'</td><td>'+b[0]+'</td><td>'+b[1]+'</td><td>'+b[2]+
       '</td><td>'+b[3]+'</td><td>'+Math.round(b[2]/b[3]*100)+'%</td></tr>').join('') + '</table>';
 }
 function renderComparison(current, previous) {

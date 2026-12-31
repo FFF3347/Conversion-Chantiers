@@ -27,7 +27,7 @@ Dans le rapport affiché après conversion :
 - Carte : répartition géographique, taux de localisation à la
   commune, filtres par AI et par semaine.
 - Ratio AMEO par AI, semaine et type (chantiers Ingénierie
-  uniquement, seuls concernés par la date AMEO) ; top des bases
+  uniquement, seuls concernés par la date AMEO) ; classement des territoires
   en retard.
 - Comparaison avec la vague précédente, si elle a été déposée.
 

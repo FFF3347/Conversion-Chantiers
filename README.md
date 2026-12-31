@@ -29,8 +29,8 @@ Après conversion, la page affiche :
   (bulles cerclées en pointillés). Filtres par AI (clic dans la
   légende) et par semaine. Le taux de localisation à la commune
   est affiché sous la carte.
-- **Top des bases en retard AMEO** : les 10 bases avec le plus de
-  chantiers sans date AMEO ou à surveiller.
+- **Territoires en retard AMEO** : classement des territoires
+  (AI) par chantiers Ingénierie sans date AMEO ou à surveiller.
 - **Comparaison vague précédente** (si l'ancien export est déposé) :
   écarts de chantiers, de statuts AMEO et par AI.
 - **Ratio AMEO par catégorie** : barres rouge / orange / vert avec
