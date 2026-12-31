@@ -63,6 +63,8 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <div class="kpis" id="kpis"></div>
 <p id="map-coverage" style="color:var(--muted)"></p>
 <div id="week-filters"></div>
+<div class="no-print" id="basemaps" style="text-align:right;margin:4px 0"><span style="color:var(--muted);font-size:.9rem">Fond : </span><button type="button" class="chip active" data-base="none">Sans fond</button><button type="button" class="chip" data-base="plan">Plan</button><button type="button" class="chip" data-base="sombre">Plan sombre</button><button type="button" class="chip" data-base="topo">Topo</button><button type="button" class="chip" data-base="satellite">🛰️ Satellite</button></div>
+<div class="no-print" style="margin:6px 0"><button type="button" class="chip" id="zoom-in">＋ Zoom</button><button type="button" class="chip" id="zoom-out">－</button><button type="button" class="chip" id="zoom-reset">Vue entière</button><span style="color:var(--muted);font-size:.9rem">molette ou pincement pour zoomer, glisser pour déplacer</span></div>
 <svg id="map" viewBox="0 0 721 646" role="img" aria-label="Carte des chantiers par base opérationnelle"></svg>
 <div class="legend" id="legend"></div>
 <h2>🚨 Top des bases en retard AMEO</h2>
@@ -488,9 +490,47 @@ function renderResult(report) {
     '<div class="kpi orange"><b>' + report.ameo[1] + '</b><span>AMEO à surveiller</span></div>' +
     '<div class="kpi vert"><b>' + report.ameo[2] + '</b><span>AMEO OK</span></div>';
   window.__report = report;
+  initMapZoom();
   renderDashboardTail(report);
 }
 let mapFilter = { ai: null, semaine: null };
+// Fonds de carte façon CartoBasOP : sans fond (hors-ligne) par défaut,
+// tuiles en ligne en option (plan, sombre, topo, satellite).
+const BASEMAPS = {
+  none: null,
+  plan: zxy => 'https://tile.openstreetmap.org/' + zxy + '.png',
+  sombre: ([z,x,y]) => 'https://basemaps.cartocdn.com/dark_all/' + z + '/' + x + '/' + y + '.png',
+  topo: zxy => 'https://tile.opentopomap.org/' + zxy + '.png',
+  satellite: ([z,x,y]) => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x
+};
+let basemap = 'none';
+function tileLayer(X, Y) {
+  const url = BASEMAPS[basemap];
+  if (!url) return '';
+  const degW = mapView.w / (Math.cos(43.6*Math.PI/180) * 340);
+  const z = Math.max(7, Math.min(13, Math.round(Math.log2(360 * 4 / degW))));
+  const n = Math.pow(2, z);
+  const lonToTile = lon => (lon + 180) / 360 * n;
+  const latToTile = lat => (1 - Math.log(Math.tan(lat*Math.PI/180) +
+    1/Math.cos(lat*Math.PI/180)) / Math.PI) / 2 * n;
+  const tileToLon = x => x / n * 360 - 180;
+  const tileToLat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+  const lonMin = -1.95 + mapView.x / (Math.cos(43.6*Math.PI/180) * 340);
+  const lonMax = lonMin + degW;
+  const latMax = 44.55 - mapView.y / 340;
+  const latMin = latMax - mapView.h / 340;
+  let out = '';
+  for (let tx = Math.floor(lonToTile(lonMin)); tx <= Math.floor(lonToTile(lonMax)); tx++) {
+    for (let ty = Math.floor(latToTile(latMax)); ty <= Math.floor(latToTile(latMin)); ty++) {
+      const x0 = X(tileToLon(tx)), x1 = X(tileToLon(tx + 1));
+      const y0 = Y(tileToLat(ty)), y1 = Y(tileToLat(ty + 1));
+      out += '<image href="' + url([z, tx, ty]) + '" x="' + x0.toFixed(1) +
+        '" y="' + y0.toFixed(1) + '" width="' + (x1-x0).toFixed(1) +
+        '" height="' + (y1-y0).toFixed(1) + '" preserveAspectRatio="none"/>';
+    }
+  }
+  return out;
+}
 function drawMap() {
   const report = window.__report; if (!report) return;
   const places = {};
@@ -525,12 +565,12 @@ function drawMap() {
   const lonMin=-1.95, latMax=44.55, scale=340, cosLat=Math.cos(43.6*Math.PI/180);
   const X = lon => (lon-lonMin)*cosLat*scale;
   const Y = lat => (latMax-lat)*scale;
-  let svg = '';
+  let svg = tileLayer(X, Y);
   for (const [code, dept] of Object.entries(DEPTS)) {
     for (const ring of dept.rings) {
       if (ring.length < 10) continue;
       svg += '<path d="M' + ring.map(([lon,lat]) => X(lon).toFixed(1)+' '+Y(lat).toFixed(1)).join(' L') +
-        ' Z" fill="#eef4fa" stroke="#0057b8" stroke-width="1.6"/>';
+        ' Z" fill="#eef4fa" fill-opacity="' + (basemap === 'none' ? 1 : 0.25) + '" stroke="#0057b8" stroke-width="1.6"/>';
     }
     const main = dept.rings.reduce((a,b)=>a.length>b.length?a:b);
     const cx = main.reduce((s,p)=>s+p[0],0)/main.length, cy = main.reduce((s,p)=>s+p[1],0)/main.length;
@@ -630,6 +670,85 @@ function renderAmeoRatios(report) {
     group('Par AI', report.ameoBy.ai) +
     group('Par semaine', report.ameoBy.semaine) +
     group('Par type de chantier', report.ameoBy.type);
+}
+
+// Zoom molette / pincement, déplacement par glisser, boutons + / - / reset.
+let mapView = { x: 0, y: 0, w: 721, h: 646 };
+let tileTimer = null;
+function applyMapView() {
+  const svg = document.getElementById('map');
+  if (svg) svg.setAttribute('viewBox',
+    mapView.x + ' ' + mapView.y + ' ' + mapView.w + ' ' + mapView.h);
+  if (basemap !== 'none') {
+    clearTimeout(tileTimer);
+    tileTimer = setTimeout(drawMap, 250);
+  }
+}
+function zoomMap(factor, cx, cy) {
+  const svg = document.getElementById('map');
+  const rect = svg.getBoundingClientRect();
+  const px = cx === undefined ? 0.5 : (cx - rect.left) / rect.width;
+  const py = cy === undefined ? 0.5 : (cy - rect.top) / rect.height;
+  const nw = Math.min(721, Math.max(90, mapView.w * factor));
+  const nh = nw * 646 / 721;
+  mapView.x += (mapView.w - nw) * px;
+  mapView.y += (mapView.h - nh) * py;
+  mapView.w = nw; mapView.h = nh;
+  mapView.x = Math.min(Math.max(mapView.x, -60), 721 - nw + 60);
+  mapView.y = Math.min(Math.max(mapView.y, -60), 646 - nh + 60);
+  applyMapView();
+}
+function initMapZoom() {
+  const svg = document.getElementById('map');
+  if (!svg || svg.dataset.zoomInit) return;
+  svg.dataset.zoomInit = '1';
+  svg.style.cursor = 'grab'; svg.style.touchAction = 'none';
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoomMap(e.deltaY < 0 ? 0.82 : 1.22, e.clientX, e.clientY);
+  }, { passive: false });
+  const pointers = new Map();
+  let lastDist = 0;
+  svg.addEventListener('pointerdown', e => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    svg.setPointerCapture(e.pointerId);
+    svg.style.cursor = 'grabbing';
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    const prev = pointers.get(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const rect = svg.getBoundingClientRect();
+    if (pointers.size === 1) {
+      mapView.x -= (e.clientX - prev.x) / rect.width * mapView.w;
+      mapView.y -= (e.clientY - prev.y) / rect.height * mapView.h;
+      applyMapView();
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastDist) zoomMap(lastDist / dist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      lastDist = dist;
+    }
+  });
+  const end = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastDist = 0;
+    svg.style.cursor = 'grab';
+  };
+  svg.addEventListener('pointerup', end);
+  svg.addEventListener('pointercancel', end);
+  document.querySelectorAll('#basemaps [data-base]').forEach(el =>
+    el.addEventListener('click', () => {
+      basemap = el.dataset.base;
+      document.querySelectorAll('#basemaps [data-base]').forEach(b =>
+        b.classList.toggle('active', b === el));
+      drawMap();
+    }));
+  document.getElementById('zoom-in').addEventListener('click', () => zoomMap(0.7));
+  document.getElementById('zoom-out').addEventListener('click', () => zoomMap(1.45));
+  document.getElementById('zoom-reset').addEventListener('click', () => {
+    mapView = { x: 0, y: 0, w: 721, h: 646 }; applyMapView();
+  });
 }
 
 go.addEventListener('click', async () => {
