@@ -37,6 +37,19 @@ Après conversion, la page affiche :
   pourcentages, pour l'ensemble, par AI, par semaine et par type.
   La date AMEO n'étant attendue que pour les chantiers Ingénierie,
   seuls ils sont comptés dans les indicateurs AMEO.
+- **Charge et capacité** : ressources mobilisées et heures gamme
+  avant dédoublonnage, pic journalier, chantiers par jour, top
+  bases opérationnelles en charge.
+- **Qualité des données** : chargé de projet manquant (ingénierie
+  uniquement), préparateur manquant, Agence Prog vide, accès
+  renseigné, statut Signée, taux de doublons de l'export.
+- **Lecture métier** : alerte AMEO ER sans date, part Ingénierie
+  globale et par semaine, répartition par Domaine UO.
+- **Tendances par mois et par semaine** (liste annuelle bienvenue) :
+  chantiers, heures gamme avant dédoublonnage, % AMEO OK ingénierie
+  et détail sans date / en retard / trop en avance, écart médian
+  AMEO − Date Prog, % accès renseigné, manquants qualité, part
+  Ingénierie, top communes, chantiers récurrents.
 - **Répartition par type de chantier**, export de la carte en PNG
   et impression / PDF du rapport.
 

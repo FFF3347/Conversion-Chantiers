@@ -79,6 +79,14 @@ table{border-collapse:collapse;margin-top:10px} td,th{border:1px solid #dde5ec;p
 <div id="gamme"></div>
 <h2>🔑 Accès renseigné</h2>
 <div id="acces"></div>
+<h2>📦 Charge et capacité</h2>
+<div id="charge"></div>
+<h2>🧹 Qualité des données</h2>
+<div id="qualite"></div>
+<h2>🧭 Lecture métier</h2>
+<div id="metier"></div>
+<h2>📅 Tendances par mois et par semaine</h2>
+<div id="tendances"></div>
 <h2>📊 Répartition globale type chantiers</h2>
 <div id="bars"></div>
 <div class="row no-print"><button type="button" id="export-png">Exporter la carte en PNG</button><button type="button" id="export-pdf">Imprimer / PDF du rapport</button></div>
@@ -228,6 +236,34 @@ async function readSheetValues(zip) {
   return rows;
 }
 
+
+// Dates Excel : numéro de série (base 1899-12-30) ou chaîne jj/mm/aaaa / aaaa-mm-jj.
+function dateParts(v) {
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000);
+    return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()];
+  }
+  const s = String(v ?? '').trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return [+m[1], +m[2], +m[3]];
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return [+m[3], +m[2], +m[1]];
+  return null;
+}
+function moisKey(v) {
+  const p = dateParts(v);
+  return p ? p[0] + '-' + String(p[1]).padStart(2, '0') : null;
+}
+function jourKey(v) {
+  const p = dateParts(v);
+  return p ? p[0] + '-' + String(p[1]).padStart(2, '0') + '-' + String(p[2]).padStart(2, '0') : null;
+}
+function ecartJours(a, b) {
+  const pa = dateParts(a), pb = dateParts(b);
+  if (!pa || !pb) return null;
+  return Math.round((Date.UTC(pa[0], pa[1]-1, pa[2]) - Date.UTC(pb[0], pb[1]-1, pb[2])) / 86400000);
+}
+
 async function readExport(buffer, JSZipImpl) {
   const zip = await JSZipImpl.loadAsync(buffer);
   const rowsMap = await readSheetValues(zip);
@@ -245,15 +281,20 @@ async function readExport(buffer, JSZipImpl) {
   const missing = SOURCE.filter(h => !(h in col) && h !== 'Statut AMEO Programmation');
   if (missing.length) throw new Error('Colonnes manquantes dans l\'export : ' + missing.join(', '));
   const rows = [], seen = new Set(); let total = 0;
-  const gammeAvant = { minutes: 0, lignes: 0, parAi: {}, parSemaine: {}, parBo: {} };
+  const gammeAvant = { minutes: 0, lignes: 0, parAi: {}, parSemaine: {}, parBo: {},
+                       ressources: 0, parMois: {} };
   const maxRow = Math.max(...rowsMap.keys());
   for (let r = headerRow + 1; r <= maxRow; r++) {
     const cells = rowsMap.get(r); if (!cells) continue;
     if ([...cells.values()].every(v => v === null || v === '')) continue;
     total++;
     const get = h => (h in col ? (cells.get(col[h]) ?? null) : null);
+    const nr = Number(get('Nombre de ressource'));
+    if (Number.isFinite(nr)) gammeAvant.ressources += nr;
     const tg = Number(get('Temps gamme (mn)'));
     if (Number.isFinite(tg)) {
+      const mk = moisKey(get('Date Prog'));
+      if (mk) gammeAvant.parMois[mk] = (gammeAvant.parMois[mk] || 0) + tg;
       gammeAvant.minutes += tg; gammeAvant.lignes++;
       for (const [obj, k] of [[gammeAvant.parAi, String(get('AI') ?? '').trim() || '(sans AI)'],
                               [gammeAvant.parSemaine, String(get('Semaine numéro') ?? '').trim() || '(sans semaine)'],
@@ -324,7 +365,10 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
   // noms d'onglets dans workbook.xml
   let wbXml = await zip.file('xl/workbook.xml').async('string');
   const report = { total, dedup: rows.length, gammeAvant, label, sheets: {}, bo: {},
-                   ameo: [0,0,0,0], ing: 0, acces: { renseigne: 0, total: 0, parAi: {} }, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {} };
+                   ameo: [0,0,0,0], ing: 0, acces: { renseigne: 0, total: 0, parAi: {} }, semaines: {}, types: {}, ameoBy: { ai:{}, semaine:{}, type:{} }, geo: {}, boAmeo: {}, rowsGeo: {},
+                   kpi: { jours: {}, domaine: {}, ingParSemaine: {}, mois: {}, numeros: {},
+                          qualite: { chargeIngManq: 0, prepManq: 0, agenceProgVide: 0, signee: 0 },
+                          er: { sans: 0, total: 0 } } };
   for (const r of rows) {
     const bo = String(r[3] ?? '').trim() || '(sans BO)';
     report.bo[bo] = report.bo[bo] || { total: 0, ai: {} };
@@ -351,6 +395,38 @@ async function buildWorkbook(exportBuffer, templateBuffer, labelOpt, JSZipImpl) 
     if (String(r[15] ?? '').trim()) { report.acces.renseigne++; acc[0]++; }
     const sem = String(r[1] ?? '').trim();
     if (sem) report.semaines[sem] = (report.semaines[sem] || 0) + 1;
+    // ---- KPI charge / qualité / métier / tendances ----
+    const kpi = report.kpi, q = kpi.qualite;
+    const vide = v => { const t = String(v ?? '').trim(); return !t || t === '(Vide)'; };
+    if (isIng && vide(r[20])) q.chargeIngManq++;
+    if (vide(r[19])) q.prepManq++;
+    if (vide(r[17])) q.agenceProgVide++;
+    if (String(r[10] ?? '').trim().toLowerCase().startsWith('sign')) q.signee++;
+    const dom = String(r[11] ?? '').trim() || '(sans domaine)';
+    kpi.domaine[dom] = (kpi.domaine[dom] || 0) + 1;
+    if (sem) { const b = kpi.ingParSemaine[sem] = kpi.ingParSemaine[sem] || [0,0];
+               b[1]++; if (isIng) b[0]++; }
+    if (r[6] === 'INGENIERIE - ER') { kpi.er.total++; if (c === 0) kpi.er.sans++; }
+    const jk = jourKey(r[16]);
+    if (jk) kpi.jours[jk] = (kpi.jours[jk] || 0) + 1;
+    const num = String(r[4] ?? '').trim();
+    if (num) kpi.numeros[num] = (kpi.numeros[num] || 0) + 1;
+    const mk = moisKey(r[16]);
+    if (mk) {
+      const m = kpi.mois[mk] = kpi.mois[mk] || { total: 0, ing: 0, ameo: [0,0,0,0],
+        ecarts: [], acces: [0,0], chargeManq: 0, prepManq: 0, agenceVide: 0 };
+      m.total++; m.acces[1]++;
+      if (!vide(r[15])) m.acces[0]++;
+      if (vide(r[19])) m.prepManq++;
+      if (vide(r[17])) m.agenceVide++;
+      if (isIng) {
+        m.ing++;
+        if (c >= 0) m.ameo[c]++;
+        if (vide(r[20])) m.chargeManq++;
+        const e = ecartJours(r[23], r[16]);
+        if (e !== null) m.ecarts.push(e);
+      }
+    }
     report.types[r[6]] = (report.types[r[6]] || 0) + 1;
     const gkey = bo + '|' + ai + '|' + (sem || '');
     report.geo[gkey] = (report.geo[gkey] || 0) + 1;
@@ -518,7 +594,10 @@ function renderResult(report) {
     '<div class="kpi orange"><b>' + report.ameo[1] + '</b><span>AMEO en retard</span></div>' +
     '<div class="kpi orange"><b>' + report.ameo[2] + '</b><span>AMEO trop en avance</span></div>' +
     '<div class="kpi vert"><b>' + report.ameo[3] + '</b><span>AMEO OK</span></div>' +
-    '<div class="kpi"><b>' + Math.round((report.gammeAvant ? report.gammeAvant.minutes : 0) / 60).toLocaleString('fr-FR') + ' h</b><span>heures gamme avant dédoublonnage</span></div>';
+    '<div class="kpi"><b>' + Math.round((report.gammeAvant ? report.gammeAvant.minutes : 0) / 60).toLocaleString('fr-FR') + ' h</b><span>heures gamme avant dédoublonnage</span></div>' +
+    '<div class="kpi"><b>' + (report.acces && report.acces.total ? Math.round(report.acces.renseigne/report.acces.total*100) : 0) + ' %</b><span>chantiers avec accès renseigné</span></div>' +
+    '<div class="kpi"><b>' + (report.ing ? Math.round(report.ameo[3]/report.ing*100) : 0) + ' %</b><span>AMEO OK (ingénierie)</span></div>' +
+    '<div class="kpi"><b>' + (report.gammeAvant ? Math.round(report.gammeAvant.ressources || 0).toLocaleString('fr-FR') : 0) + '</b><span>ressources mobilisées avant dédoublonnage</span></div>';
   window.__report = report;
   initMapZoom();
   renderDashboardTail(report);
@@ -689,6 +768,7 @@ function renderDashboardTail(report) {
   renderAmeoRatios(report);
   renderGamme(report);
   renderAcces(report);
+  renderKpiSections(report);
   document.getElementById('bars').innerHTML = Object.entries(report.types)
     .sort((a,b)=>b[1]-a[1]).map(([t,n]) =>
       '<div class="bar-row"><span>'+t+'</span><span class="bar"><i style="width:'+(n/max*100)+'%"></i></span><strong>'+n+'</strong></div>').join('');
@@ -888,6 +968,122 @@ function renderAcces(report) {
     Object.entries(report.acces.parAi).sort((a,b)=>pct(b[1][0],b[1][1])-pct(a[1][0],a[1][1])).map(([ai,v]) =>
       '<div class="bar-row"><span>' + ai.replace('AI ','') + '</span><span class="bar"><i style="width:' + pct(v[0],v[1]) + '%"></i></span><strong>' + pct(v[0],v[1]) + ' %</strong></div>' +
       '<div style="color:var(--muted);font-size:.85rem;margin:-2px 0 8px 180px">' + v[0] + ' / ' + v[1] + ' chantiers</div>').join('');
+}
+
+
+// ---- KPI charge / qualité / métier / tendances ----
+const MOIS_FR = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+function moisLabel(k) { const [y,m] = k.split('-'); return MOIS_FR[+m-1] + ' ' + y; }
+function barRows(entries, fmt) {
+  const max = Math.max(...entries.map(e=>e[1]), 1);
+  return entries.map(([k,v]) => '<div class="bar-row"><span>' + k +
+    '</span><span class="bar"><i style="width:' + (v/max*100) + '%"></i></span><strong>' +
+    (fmt ? fmt(v) : v) + '</strong></div>').join('');
+}
+function pctBarRows(entries) { // [label, num, den]
+  return entries.map(([k,n,t]) => {
+    const p = t ? Math.round(n/t*100) : 0;
+    return '<div class="bar-row"><span>' + k + '</span><span class="bar"><i style="width:' +
+      p + '%"></i></span><strong>' + p + ' %</strong></div>' +
+      '<div style="color:var(--muted);font-size:.85rem;margin:-2px 0 8px 180px">' + n + ' / ' + t + '</div>';
+  }).join('');
+}
+function mediane(a) {
+  if (!a.length) return null;
+  const s = [...a].sort((x,y)=>x-y), i = Math.floor(s.length/2);
+  return s.length % 2 ? s[i] : Math.round((s[i-1]+s[i])/2);
+}
+function renderKpiSections(report) {
+  const kpi = report.kpi; if (!kpi) return;
+  const h3 = t => '<h3 style="color:var(--bleu-fonce)">' + t + '</h3>';
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  // Charge
+  const jours = Object.entries(kpi.jours).sort();
+  const pic = jours.reduce((a,b)=>b[1]>a[1]?b:a, ['',0]);
+  const topBo = Object.entries(report.bo).sort((a,b)=>b[1].total-a[1].total).slice(0,10);
+  set('charge',
+    '<p style="color:var(--muted)">Ressources mobilisées avant dédoublonnage : <strong>' +
+    Math.round(report.gammeAvant.ressources || 0).toLocaleString('fr-FR') + '</strong>. ' +
+    'Pic journalier : <strong>' + pic[1] + ' chantiers le ' +
+    pic[0].split('-').reverse().join('/') + '</strong> (après dédoublonnage).</p>' +
+    h3('Chantiers par jour (Date Prog, après dédoublonnage)') +
+    barRows(jours.map(([j,n])=>[j.split('-').reverse().join('/'), n])) +
+    h3('Top bases opérationnelles en charge') +
+    topBo.map(([bo,v]) => {
+      const mn = (report.gammeAvant.parBo || {})[bo] || 0;
+      return '<div class="bar-row"><span>' + bo + '</span><span class="bar"><i style="width:' +
+        (v.total/topBo[0][1].total*100) + '%"></i></span><strong>' + v.total +
+        ' chantiers · ' + Math.round(mn/60).toLocaleString('fr-FR') + ' h gamme avant</strong></div>';
+    }).join(''));
+  // Qualité des données
+  const q = kpi.qualite, t = report.dedup;
+  const doublons = report.total ? Math.round((report.total - t) / report.total * 100) : 0;
+  set('qualite',
+    '<p style="color:var(--muted)">Taux de doublons de l\'export : <strong>' + doublons +
+    ' %</strong> (' + report.total.toLocaleString('fr-FR') + ' lignes pour ' + t +
+    ' chantiers). Statut Signée : <strong>' + q.signee + '</strong> chantier(s).</p>' +
+    pctBarRows([
+      ['Chargé de projet manquant (ingénierie)', q.chargeIngManq, report.ing],
+      ['Préparateur manquant', q.prepManq, t],
+      ['Agence Prog vide', q.agenceProgVide, t],
+      ['Accès renseigné', report.acces.renseigne, t],
+    ]));
+  // Métier
+  set('metier',
+    (kpi.er.total ? '<p style="color:#b71c1c"><strong>⚠️ AMEO ER sans date : ' + kpi.er.sans +
+      ' / ' + kpi.er.total + ' (' + Math.round(kpi.er.sans/kpi.er.total*100) +
+      ' %)</strong> des chantiers INGENIERIE - ER.</p>' : '') +
+    '<p style="color:var(--muted)">Part Ingénierie globale : <strong>' +
+    (t ? Math.round(report.ing/t*100) : 0) + ' %</strong> (' + report.ing + ' / ' + t + ').</p>' +
+    h3('Part Ingénierie par semaine') +
+    pctBarRows(Object.entries(kpi.ingParSemaine).sort().map(([s,v])=>[s, v[0], v[1]])) +
+    h3('Répartition par Domaine UO') +
+    barRows(Object.entries(kpi.domaine).sort((a,b)=>b[1]-a[1])));
+  // Tendances par mois
+  const mois = Object.entries(kpi.mois).sort();
+  const sems = Object.entries(report.semaines).sort();
+  const gammeMois = Object.entries(report.gammeAvant.parMois || {}).sort();
+  const communes = {};
+  for (const [rkey, n] of Object.entries(report.rowsGeo || {})) {
+    const parts = rkey.split('|');
+    const c = findCommune(parts[3] || '', parts[4] || '');
+    if (c) communes[COMMUNES[c][0]] = (communes[COMMUNES[c][0]] || 0) + n;
+  }
+  const topCommunes = Object.entries(communes).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const recurrents = Object.entries(kpi.numeros).filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]);
+  set('tendances',
+    h3('Chantiers par mois (après dédoublonnage)') +
+    barRows(mois.map(([k,m])=>[moisLabel(k), m.total])) +
+    h3('Chantiers par semaine (après dédoublonnage)') + barRows(sems) +
+    h3('Heures gamme avant dédoublonnage par mois') +
+    barRows(gammeMois.map(([k,mn])=>[moisLabel(k), mn]), mn => Math.round(mn/60).toLocaleString('fr-FR') + ' h') +
+    h3('% AMEO OK ingénierie par mois') +
+    pctBarRows(mois.map(([k,m])=>[moisLabel(k), m.ameo[3], m.ing])) +
+    h3('AMEO ingénierie par mois : sans date / en retard / trop en avance / OK') +
+    mois.map(([k,m]) => '<div class="bar-row"><span>' + moisLabel(k) +
+      '</span><span style="color:var(--muted)">' + m.ameo.join(' / ') +
+      ' (total ingénierie ' + m.ing + ')</span><strong>' +
+      (m.ing ? Math.round(m.ameo[3]/m.ing*100) : 0) + ' % OK</strong></div>').join('') +
+    h3('Écart médian AMEO − Date Prog par mois (jours, ingénierie avec date)') +
+    mois.map(([k,m]) => { const med = mediane(m.ecarts);
+      return '<div class="bar-row"><span>' + moisLabel(k) + '</span><span style="color:var(--muted)">' +
+        m.ecarts.length + ' dates AMEO</span><strong>' +
+        (med === null ? '—' : (med > 0 ? '+' : '') + med + ' j') + '</strong></div>'; }).join('') +
+    h3('% accès renseigné par mois') +
+    pctBarRows(mois.map(([k,m])=>[moisLabel(k), m.acces[0], m.acces[1]])) +
+    h3('Chargé de projet manquant (ingénierie) par mois') +
+    pctBarRows(mois.map(([k,m])=>[moisLabel(k), m.chargeManq, m.ing])) +
+    h3('Préparateur manquant par mois') +
+    pctBarRows(mois.map(([k,m])=>[moisLabel(k), m.prepManq, m.total])) +
+    h3('Agence Prog vide par mois') +
+    pctBarRows(mois.map(([k,m])=>[moisLabel(k), m.agenceVide, m.total])) +
+    h3('Part Ingénierie par mois') +
+    pctBarRows(mois.map(([k,m])=>[moisLabel(k), m.ing, m.total])) +
+    h3('Top communes (localisées depuis le libellé)') + barRows(topCommunes) +
+    h3('Chantiers récurrents (même N° de chantier programmé plusieurs fois)') +
+    '<p style="color:var(--muted)"><strong>' + recurrents.length +
+    '</strong> numéro(s) de chantier programmé(s) plus d\'une fois dans la liste.</p>' +
+    barRows(recurrents.slice(0,15).map(([num,n])=>['N° ' + num, n])));
 }
 
 </script>
