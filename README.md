@@ -106,6 +106,7 @@ il fonctionne sans réseau.
 - **Code** (code source et éléments logiciels originaux) : [PolyForm Noncommercial 1.0.0](LICENSE) — utilisation, modification et redistribution à des fins **non commerciales uniquement**, dans les conditions du texte officiel reproduit dans `LICENSE`.
 - **Contenus** (textes, documentation, contenus éditoriaux et visuels originaux) : [CC BY-NC-SA 4.0](LICENSE-CONTENTS.md) — attribution, usage non commercial, partage des adaptations dans les mêmes conditions (ShareAlike), texte juridique complet reproduit dans `LICENSE-CONTENTS.md`.
 - Dans les fichiers mixtes (HTML), le code relève de la première licence et les contenus de la seconde.
-- **Tout usage commercial est interdit sans autorisation écrite préalable de Frédéric LALANNE.**
+- **Permission additionnelle du titulaire : l'usage métier interne au sein d'Enedis est autorisé**, y compris l'utilisation, la copie interne, la modification et la redistribution interne dans le cadre des missions Enedis, pour les seuls éléments originaux de Frédéric LALANNE.
+- Cette permission ne couvre ni la vente, ni la prestation pour un tiers, ni l'exploitation commerciale, ni la diffusion hors Enedis. **Tout autre usage commercial est interdit sans autorisation écrite préalable de Frédéric LALANNE.**
 - **Non-rétroactivité** : cette licence vaudra pour les versions diffusées à compter de la fusion de la PR qui l'introduit ; elle ne prétend pas régir rétroactivement les copies antérieures.
 - Les éléments de tiers, notamment JSZip et pako embarqués dans `index.html`, ainsi que les données géographiques IGN/INSEE via france-geojson, restent soumis à leurs licences et droits respectifs, inchangés ; ils ne sont pas couverts par les licences ci-dessus.
