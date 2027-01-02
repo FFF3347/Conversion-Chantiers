@@ -98,3 +98,20 @@ il fonctionne sans réseau.
   le processus manuel d'origine.
 - Outil d'aide non officiel : vérifier les comptages affichés avant
   publication.
+
+## Licence
+
+© 2026-2027 Frédéric LALANNE.
+
+- **Code source** : [PolyForm Noncommercial License 1.0.0](LICENSE) —
+  usage, copie, modification et distribution autorisés à des fins
+  **non commerciales uniquement**.
+- **Contenus** (documentation, modes opératoires, flyers, visuels et
+  textes) : [Creative Commons BY-NC-SA 4.0](LICENSE-CONTENTS.md) —
+  attribution, pas d'utilisation commerciale, partage dans les mêmes
+  conditions.
+
+Tout usage commercial du code ou des contenus est interdit sans
+autorisation écrite préalable de Frédéric LALANNE.
+
+Les composants tiers éventuellement embarqués ou référencés (bibliothèques, contours géographiques) restent régis par leurs licences propres, inchangées.
