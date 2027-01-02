@@ -1,6 +1,7 @@
 # Mode opératoire — Conversion chantiers
 
 De l'export Power BI à la publication Teams, en quelques minutes.
+Outil prévu pour un poste de travail (écran de bureau).
 
 ## 1. Exporter depuis Power BI
 
@@ -21,15 +22,41 @@ De l'export Power BI à la publication Teams, en quelques minutes.
 
 ## 3. Contrôler
 
-Dans le rapport affiché après conversion :
+Dans le rapport affiché après conversion (cartes KPI en tête,
+sommaire avec ancres, sections repliables — les principales sont
+ouvertes par défaut, à l'impression tout est déplié) :
 
+- **Filtres d'affichage** : type de chantier, case « Chantier
+  consignation », case « Chantier pré réservé », combinables,
+  avec compteur « X affichés / Y ». Ils recalculent tout le
+  rapport affiché, mais **le fichier téléchargé reste complet**
+  et la comparaison vague précédente n'est pas filtrée.
 - Comptages par onglet et total après doublons.
 - Carte : répartition géographique, taux de localisation à la
-  commune, filtres par AI et par semaine.
-- Ratio AMEO par AI, semaine et type (chantiers Ingénierie
-  uniquement, seuls concernés par la date AMEO) ; classement des territoires en retard
-  ou trop en avance.
+  commune, filtres par AI et par semaine, fonds de carte et zoom.
+- Ratio qualité AMEO des chantiers type Ingénierie (seuls
+  concernés par la date AMEO), par agence, semaine et type ;
+  classement des territoires en retard ou trop en avance
+  (marges : OK à ±7 jours de la Date Prog).
+- **Charge — heures gamme avant dédoublonnage** : total et barres
+  par agence, semaine et base opérationnelle. C'est la charge de
+  l'export brut, doublons compris, pas celle des chantiers retenus.
+- **Accès renseigné** : % global et par agence.
+- **Consignation et pré-réservation** : cartes KPI et section en
+  relief, par agence, semaine et mois (définitions dans les
+  règles de transformation).
+- **Charge et capacité** : ressources mobilisées avant
+  dédoublonnage, pic journalier, chantiers par jour, top bases.
+- **Qualité des données** : chargé de projet manquant
+  (Ingénierie uniquement), préparateur manquant, Agence Prog
+  vide, accès renseigné, statut Signée, taux de doublons.
+- **Lecture métier** : alerte AMEO ER sans date, part Ingénierie,
+  répartition par Domaine UO.
+- **Tendances par mois et par semaine** : avec une liste annuelle,
+  courbes de charge, % AMEO OK, écart médian AMEO, accès,
+  manquants, top communes, chantiers récurrents.
 - Comparaison avec la vague précédente, si elle a été déposée.
+- Export de la carte en PNG, impression / PDF du rapport.
 
 Dans le classeur téléchargé :
 

@@ -21,7 +21,10 @@ comparer les deux vagues.
 
 ## Rapport de conversion
 
-Après conversion, la page affiche :
+Après conversion, la page affiche un rapport pensé pour un poste
+de travail : cartes KPI en tête, sommaire avec ancres, sections
+repliables (principales ouvertes par défaut, tout déplié à
+l'impression) :
 
 - **Carte des 3 départements** (Landes 40, Pyrénées-Atlantiques 64,
   Hautes-Pyrénées 65) : bulles par commune quand elle est reconnue

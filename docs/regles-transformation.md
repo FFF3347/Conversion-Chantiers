@@ -65,6 +65,39 @@ STANDARD. Hors TST, un STANDARD en affaire RAC reste STANDARD.
 - Le taux de localisation à la commune est affiché sous la carte
   et recalculé avec les filtres AI / semaine.
 
+## Indicateurs du rapport
+
+- **Heures gamme et ressources avant dédoublonnage** : sommées sur
+  toutes les lignes de l'export brut, doublons compris (colonne
+  « Temps gamme (mn) » et « Nombre de ressource »), par agence,
+  semaine et base opérationnelle. À ne pas confondre avec la
+  charge des chantiers retenus après dédoublonnage.
+- **Accès renseigné** : % de chantiers après doublons dont le
+  N° d'accès est renseigné, global et par agence.
+- **Consignation** : « consignation » présent dans le **libellé
+  BI uniquement**, casse et accents ignorés (« Déconsignation »
+  contient le mot et est donc comptée). Le Domaine UO n'entre pas
+  dans cette définition.
+- **BI de pré-réservation** : libellé BI contenant
+  pré-réservation, toutes orthographes et casses
+  (`PRE-RESERVATION`, `pré réservation`, `préréservation`…).
+- **Chargé de projet manquant** : compté sur les seuls chantiers
+  Ingénierie, seuls concernés ; idem pour les indicateurs AMEO.
+- **AMEO, marges** : OK si `aff_dt_ameo_prev` est à ±7 jours de
+  la Date Prog ; en retard si plus de 7 jours avant ; trop en
+  avance si plus de 7 jours après ; sans date sinon.
+- **Tendances** : mois déduit de la Date Prog ; la page accepte
+  une liste annuelle complète comme une vague de quelques semaines.
+
+## Filtres d'affichage
+
+Type de chantier, « Chantier consignation » et « Chantier pré
+réservé » se combinent (ET) et recalculent cartes KPI, carte,
+ratios et sections du rapport. Le classeur téléchargé reste
+toujours complet ; la comparaison vague précédente n'est pas
+filtrée. La localisation à la commune est mise en cache par
+libellé : changer de filtre ne relance pas la recherche.
+
 ## Confidentialité et modèle embarqué
 
 Le modèle de classeur embarqué dans la page est vide : titre,
