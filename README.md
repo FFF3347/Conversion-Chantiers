@@ -101,17 +101,11 @@ il fonctionne sans réseau.
 
 ## Licence
 
-© 2026-2027 Frédéric LALANNE.
+© 2026-2027 Frédéric LALANNE, titulaire des droits sur les éléments originaux de ce dépôt.
 
-- **Code source** : [PolyForm Noncommercial License 1.0.0](LICENSE) —
-  usage, copie, modification et distribution autorisés à des fins
-  **non commerciales uniquement**.
-- **Contenus** (documentation, modes opératoires, flyers, visuels et
-  textes) : [Creative Commons BY-NC-SA 4.0](LICENSE-CONTENTS.md) —
-  attribution, pas d'utilisation commerciale, partage dans les mêmes
-  conditions.
-
-Tout usage commercial du code ou des contenus est interdit sans
-autorisation écrite préalable de Frédéric LALANNE.
-
-Les composants tiers éventuellement embarqués ou référencés (bibliothèques, contours géographiques) restent régis par leurs licences propres, inchangées.
+- **Code** (code source et éléments logiciels originaux) : [PolyForm Noncommercial 1.0.0](LICENSE) — utilisation, modification et redistribution à des fins **non commerciales uniquement**, dans les conditions du texte officiel reproduit dans `LICENSE`.
+- **Contenus** (textes, documentation, contenus éditoriaux et visuels originaux) : [CC BY-NC-SA 4.0](LICENSE-CONTENTS.md) — attribution, usage non commercial, partage des adaptations dans les mêmes conditions (ShareAlike), texte juridique complet reproduit dans `LICENSE-CONTENTS.md`.
+- Dans les fichiers mixtes (HTML), le code relève de la première licence et les contenus de la seconde.
+- **Tout usage commercial est interdit sans autorisation écrite préalable de Frédéric LALANNE.**
+- **Non-rétroactivité** : cette licence vaudra pour les versions diffusées à compter de la fusion de la PR qui l'introduit ; elle ne prétend pas régir rétroactivement les copies antérieures.
+- Les éléments de tiers, notamment JSZip et pako embarqués dans `index.html`, ainsi que les données géographiques IGN/INSEE via france-geojson, restent soumis à leurs licences et droits respectifs, inchangés ; ils ne sont pas couverts par les licences ci-dessus.
