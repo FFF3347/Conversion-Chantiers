@@ -1,0 +1,11 @@
+ligne;AI;BO;N° chantier fictif;Date Prog;Semaine;Type initial;Libellé chantier fictif;Libellé BI fictif;Statut AMEO Programmation;aff_dt_ameo_prev
+1;AI BEARN;BO FICTIVE A;FIC-001;2027-02-01;S05;INGENIERIE;PCO ER RFT fictif;Travaux fictifs;AMEO OK;2027-02-01
+2;AI BEARN;BO FICTIVE A;FIC-001;2027-02-01;S05;INGENIERIE;PCO ER RFT fictif;Travaux fictifs;AMEO OK;2027-02-01
+3;AI BIGORRE;BO FICTIVE B;FIC-002;2027-02-02;S05;INGENIERIE;Etude MOED fictive;Travaux fictifs;Pas de date;
+4;AI LANDES;BO FICTIVE C;FIC-003;2027-02-03;S05;INGENIERIE;AI - Renforcement fictif;Travaux fictifs;AMEO trop dans le futur;2027-02-23
+5;TST HTA PYRENEES ET LANDES;BO FICTIVE D;RAC-FIC-004;2027-02-04;S05;STANDARD;Raccordement fictif;Travaux fictifs;Pas de date;
+6;AI BEARN;BO FICTIVE A;RAC-FIC-005;2027-02-04;S05;STANDARD;Raccordement fictif hors TST;Travaux fictifs;Pas de date;
+7;AI PAYS BASQUE;BO FICTIVE E;FIC-006;2027-02-05;S05;INGENIERIE;Renouvellement fictif;Consignation fictive;AMEO OK;2027-02-06
+8;AI LANDES;BO FICTIVE C;FIC-007;2027-02-05;S05;MAINTENANCE_RESEAU;Maintenance fictive;PRE-RESERVATION fictive;Pas de date;
+9;TST HTA PYRENEES ET LANDES;BO FICTIVE D;FIC-008;2027-02-05;S05;MAINTENANCE_RESEAU;Maintenance TST fictive;Travaux fictifs;Pas de date;
+10;AI BEARN;BO FICTIVE A;FIC-009;2027-02-05;S05;INGENIERIE;Chantier fictif sans commune nommee;Travaux fictifs;AMEO trop dépassée;2027-01-10
