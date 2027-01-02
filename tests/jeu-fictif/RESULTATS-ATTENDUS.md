@@ -14,10 +14,11 @@ Rejeu de référence :
 1. Fabriquer un export `.xlsx` de test reprenant les **en-têtes exacts**
    de l'export Power BI « Détails chantiers Programmés » (dont
    « Date programmée »), et y reporter les 10 lignes de
-   `export-fictif.csv` dans les colonnes correspondantes (adapter les
-   libellés d'AI/BO aux valeurs attendues par la page si besoin, en
-   gardant des valeurs fictives). Ne jamais utiliser un export réel
-   pour ce test.
+   `export-fictif.csv` dans les colonnes correspondantes, **sans
+   adapter aucun libellé** : reprendre exactement les valeurs fictives
+   du CSV, y compris les AI et les « BO FICTIVE A » à « BO FICTIVE E ».
+   C'est ce qui rend les attendus ci-dessous déterministes. Ne jamais
+   utiliser un export réel pour ce test.
 2. Ouvrir la page Conversion (locale ou GitHub Pages), déposer
    l'export fictif, convertir.
 3. Comparer le rapport et le classeur téléchargé aux attendus ci-dessous.
@@ -56,10 +57,14 @@ fictif par script, comparer automatiquement.
 - **Consignation / pré-réservation** (libellé BI uniquement) :
   consignation = 1 (ligne 7), pré-réservation = 1 (ligne 8,
   orthographe `PRE-RESERVATION` reconnue).
-- **Localisation carte** : aucun libellé ne nomme de commune réelle →
-  tous les chantiers placés sur leur base opérationnelle (bulles
-  cerclées en pointillés), taux de localisation à la commune = 0 %.
-  C'est l'attendu du jeu fictif, pas un défaut.
+- **Localisation carte** : aucun libellé ne nomme de commune réelle
+  et les bases « BO FICTIVE A » à « BO FICTIVE E » ne sont pas des
+  bases opérationnelles reconnues par la page → **aucun chantier
+  n'est placé : la carte reste vide** (aucune bulle, ni à la commune
+  ni sur une base), taux de localisation à la commune = **0 %**.
+  C'est l'attendu exact du jeu fictif, pas un défaut : ne pas
+  renommer les BO pour « faire apparaître » la carte, cela changerait
+  le jeu et ses attendus.
 - **Filtres d'affichage** : filtre type `INGENIERIE - ER` → 1 chantier
   affiché ; case consignation → 1 ; case pré-réservé → 1 ;
   combinés consignation + pré-réservé → 0. Le classeur téléchargé
